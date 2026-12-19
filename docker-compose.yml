@@ -1,0 +1,35 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/fs_eco.db
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=fs-eco-prod-secret-change-me
+    volumes:
+      - ./data:/app/data
+      - ./backups_storage:/app/backups_storage
+      - ./datasets_storage:/app/datasets_storage
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: rq worker benchmarks --url redis://redis:6379/0
+    environment:
+      - DATABASE_URL=sqlite:///./data/fs_eco.db
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ./data:/app/data
+      - ./datasets_storage:/app/datasets_storage
+    depends_on:
+      - redis
+    restart: unless-stopped

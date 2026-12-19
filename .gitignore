@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+.pytest_cache/
+.venv/
+venv/
+data/
+backups_storage/
+datasets_storage/
+experiment_results/
+.env
