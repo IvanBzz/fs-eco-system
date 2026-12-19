@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Объекты ФС — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Реестр объектов файловой системы ({{ total }})</h2>
+
+<div class="card">
+  <form method="get" action="/objects" class="inline">
+    <select name="source_id">
+      <option value="">Все источники</option>
+      {% for s in sources %}
+      <option value="{{ s.id }}" {% if source_id == s.id %}selected{% endif %}>{{ s.label }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="q" value="{{ q }}" placeholder="Поиск по имени, пути, владельцу, SHA-256..." style="min-width:260px;" />
+    <select name="obj_type">
+      <option value="">Все типы</option>
+      <option value="file" {% if obj_type == 'file' %}selected{% endif %}>Файлы</option>
+      <option value="dir" {% if obj_type == 'dir' %}selected{% endif %}>Каталоги</option>
+    </select>
+    <input type="number" name="min_size" value="{{ min_size }}" placeholder="Мин. размер (Б)" style="width:140px;" />
+    <select name="sort_by">
+      <option value="name" {% if sort_by == 'name' %}selected{% endif %}>По имени</option>
+      <option value="size" {% if sort_by == 'size' %}selected{% endif %}>По размеру</option>
+      <option value="modified_at" {% if sort_by == 'modified_at' %}selected{% endif %}>По дате изм.</option>
+      <option value="accessed_at" {% if sort_by == 'accessed_at' %}selected{% endif %}>По дате доступа</option>
+    </select>
+    <select name="order">
+      <option value="asc" {% if order == 'asc' %}selected{% endif %}>По возрастанию</option>
+      <option value="desc" {% if order == 'desc' %}selected{% endif %}>По убыванию</option>
+    </select>
+    <button type="submit" class="btn">Найти</button>
+  </form>
+</div>
+
+{% if user.role == 'admin' and sources %}
+<div class="card">
+  <h3>Добавить запись объекта вручную</h3>
+  <form method="post" action="/objects/add" class="inline">
+    <select name="source_id" required>
+      {% for s in sources %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}
+    </select>
+    <input type="text" name="name" placeholder="Имя файла" required />
+    <input type="text" name="path" placeholder="Путь" required style="min-width:220px;" />
+    <select name="obj_type"><option value="file">file</option><option value="dir">dir</option></select>
+    <input type="number" name="size" placeholder="Размер, Б" value="1024" />
+    <input type="text" name="owner" placeholder="Владелец" value="{{ user.username }}" />
+    <button type="submit" class="btn btn-sm">Добавить</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Имя</th><th>Тип</th><th>Размер, Б</th><th>Владелец</th><th>Изменён</th><th>SHA-256</th>
+        {% if user.role == 'admin' %}<th>Действия</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for o in items %}
+      <tr>
+        <td>
+          <strong>{{ o.name }}</strong>
+          {% if o.archived %}<span class="badge badge-warn">архив</span>{% endif %}
+          <div class="muted mono" style="font-size:11px;">{{ o.path }}</div>
+        </td>
+        <td>{{ o.type }}</td>
+        <td>{{ o.size }}</td>
+        <td>{{ o.owner }}</td>
+        <td>{{ o.modified_at.strftime('%Y-%m-%d %H:%M') if o.modified_at else '—' }}</td>
+        <td class="mono">{{ o.sha256[:12] if o.sha256 else '—' }}</td>
+        {% if user.role == 'admin' %}
+        <td>
+          <form method="post" action="/objects/{{ o.id }}/edit" class="inline" style="gap:4px;">
+            <input type="text" name="name" value="{{ o.name }}" style="width:120px;" />
+            <input type="text" name="owner" value="{{ o.owner }}" style="width:80px;" />
+            <input type="number" name="size" value="{{ o.size }}" style="width:85px;" />
+            <button type="submit" class="btn btn-secondary btn-sm">Сохр.</button>
+          </form>
+          <form method="post" action="/objects/{{ o.id }}/delete" style="display:inline;margin-top:4px;">
+            <button type="submit" class="btn btn-danger btn-sm">Удал.</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">Объекты не найдены.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div style="margin-top:12px;" class="muted">
+    Страница {{ page }} из {{ total_pages }}
+    {% if page > 1 %}<a href="/objects?page={{ page - 1 }}&q={{ q }}&sort_by={{ sort_by }}&order={{ order }}">← Назад</a>{% endif %}
+    {% if page < total_pages %}<a href="/objects?page={{ page + 1 }}&q={{ q }}&sort_by={{ sort_by }}&order={{ order }}">Вперёд →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

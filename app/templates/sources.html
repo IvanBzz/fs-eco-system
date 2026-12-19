@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Источники данных — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Подключённые каталоги (источники данных)</h2>
+
+{% if user.role == 'admin' %}
+<div class="card">
+  <h3>Подключить каталог ФС</h3>
+  <form method="post" action="/sources/add" class="inline">
+    <input type="text" name="label" placeholder="Название (напр. Рабочий каталог)" required style="min-width:220px;" />
+    <input type="text" name="path" placeholder="Полный путь к каталогу" required style="min-width:340px;" />
+    <select name="device_type">
+      <option value="SSD">SSD</option>
+      <option value="USB-Flash">USB-Flash</option>
+      <option value="HDD">HDD</option>
+      <option value="Network">Сетевое хранилище</option>
+    </select>
+    <label style="font-size:13px;"><input type="checkbox" name="auto_scan" checked /> Сразу просканировать</label>
+    <button type="submit" class="btn">Подключить</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Список источников</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Название</th><th>Путь</th><th>Носитель</th><th>Объектов</th><th>Объём, МБ</th><th>Последний скан</th><th>Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sources %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td><strong>{{ s.label }}</strong></td>
+        <td class="mono">{{ s.path }}</td>
+        <td>{{ s.device_type }}</td>
+        <td>{{ stats[s.id].count }}</td>
+        <td>{{ stats[s.id].size_mb }}</td>
+        <td>{{ s.scanned_at.strftime('%Y-%m-%d %H:%M') if s.scanned_at else 'Не сканировался' }}</td>
+        <td>
+          <a href="/objects?source_id={{ s.id }}" class="btn btn-secondary btn-sm">Объекты</a>
+          <a href="/analytics?source_id={{ s.id }}" class="btn btn-accent btn-sm">Метрики</a>
+          {% if user.role == 'admin' %}
+          <form method="post" action="/sources/{{ s.id }}/scan" style="display:inline;">
+            <input type="hidden" name="compute_hashes" value="on" />
+            <button type="submit" class="btn btn-sm">Сканировать</button>
+          </form>
+          <form method="post" action="/sources/{{ s.id }}/delete" style="display:inline;" onsubmit="return confirm('Удалить источник и все его метаданные?');">
+            <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">Нет подключённых источников. Подключите каталог выше.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

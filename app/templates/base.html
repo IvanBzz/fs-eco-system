@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}FS Ecology System{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav class="topbar">
+    <div class="links">
+      <a href="/" class="brand">FS Ecology System</a>
+      {% if user %}
+      <a href="/">Дашборд</a>
+      <a href="/sources">Источники</a>
+      <a href="/objects">Объекты ФС</a>
+      <a href="/benchmarks">Бенчмарк</a>
+      <a href="/analytics">Экологичность</a>
+      <a href="/retention">Жизненный цикл</a>
+      <a href="/backups">Бэкапы</a>
+      <a href="/audit">Журнал</a>
+      {% if user.role == 'admin' %}
+      <a href="/admin/users">Пользователи</a>
+      {% endif %}
+      {% endif %}
+      <a href="/about">Об авторе</a>
+    </div>
+    <div class="user-box">
+      {% if user %}
+        <span>{{ user.username }}</span>
+        <span class="badge badge-{{ user.role }}">{{ user.role }}</span>
+        <form method="post" action="/logout" style="margin:0;">
+          <button type="submit" class="btn btn-secondary btn-sm">Выход</button>
+        </form>
+      {% else %}
+        <a href="/login">Вход</a>
+        <a href="/register">Регистрация</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main class="container">
+    {% if msg %}
+      <div class="alert alert-ok">{{ msg }}</div>
+    {% endif %}
+    {% if err %}
+      <div class="alert alert-err">{{ err }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

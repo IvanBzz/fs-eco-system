@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — FS Ecology System{% endblock %}
+{% block content %}
+<div class="auth-wrap card">
+  <h2>Регистрация</h2>
+  <p class="muted">Новым пользователям назначается роль «Аудитор». Смену роли выполняет администратор.</p>
+  {% if error %}
+    <div class="alert alert-err">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/register">
+    <div class="form-row">
+      <label for="username">Имя пользователя</label>
+      <input type="text" id="username" name="username" minlength="3" maxlength="64" required />
+    </div>
+    <div class="form-row">
+      <label for="password">Пароль (от 6 символов)</label>
+      <input type="password" id="password" name="password" minlength="6" required />
+    </div>
+    <div class="form-row">
+      <label for="password_confirm">Повтор пароля</label>
+      <input type="password" id="password_confirm" name="password_confirm" minlength="6" required />
+    </div>
+    <button type="submit" class="btn" style="width:100%;">Создать аккаунт</button>
+  </form>
+  <p class="muted" style="margin-top:14px;">Уже зарегистрированы? <a href="/login">Войти</a></p>
+</div>
+{% endblock %}

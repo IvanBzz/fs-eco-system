@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Сводный дашборд экологичности файловой системы</h2>
+<p class="muted">Очередь и кеш: <span class="badge badge-ok">{{ queue_mode }}</span></p>
+
+<div class="grid-4">
+  <div class="kpi">
+    <div class="label">Интегральный индекс экологичности</div>
+    <div class="value">{{ latest_metric.index_value if latest_metric else "—" }}{% if latest_metric %} / 100{% endif %}</div>
+    <div class="sub">Токсичность (Абашин): {{ latest_metric.toxicity_value if latest_metric else "нет замеров" }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Объектов ФС в реестре</div>
+    <div class="value">{{ objects_count }}</div>
+    <div class="sub">Суммарный объём: {{ total_size_mb }} МБ ({{ sources_count }} ист.)</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Прогонов бенчмарка</div>
+    <div class="value">{{ runs_count }}</div>
+    <div class="sub">Резервных копий: {{ backups_count }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Пользователей системы</div>
+    <div class="value">{{ users_count }}</div>
+    <div class="sub">Ваша роль: {{ user.role }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>Скорость операций от числа объектов (МБ/с)</h3>
+    <canvas id="benchChart" height="220"></canvas>
+  </div>
+  <div class="card">
+    <h3>Динамика индекса экологичности</h3>
+    <canvas id="ecoChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Распределение объёма по типам файлов (топ-6 расширений)</h3>
+  <canvas id="extChart" height="110"></canvas>
+</div>
+
+<script>
+const benchData = {{ bench_summary | tojson }};
+const ops = ['scan', 'copy', 'hash'];
+const colors = { scan: '#0f766e', copy: '#1d4ed8', hash: '#b45309' };
+const labelsSet = [...new Set(benchData.map(r => r.object_count))].sort((a, b) => a - b);
+const datasets = ops.map(op => ({
+  label: op.toUpperCase(),
+  data: labelsSet.map(cnt => {
+    const found = benchData.find(r => r.operation === op && r.object_count === cnt);
+    return found ? found.median_throughput_mb_s : null;
+  }),
+  borderColor: colors[op],
+  backgroundColor: colors[op],
+  tension: 0.25,
+}));
+new Chart(document.getElementById('benchChart'), {
+  type: 'line',
+  data: { labels: labelsSet.map(n => n + ' ф.'), datasets },
+  options: { responsive: true, scales: { y: { beginAtZero: true, title: { display: true, text: 'МБ/с' } } } }
+});
+
+const ecoLabels = [{% for m in metric_history %}"{{ m.calculated_at.strftime('%d.%m %H:%M') }}",{% endfor %}];
+const ecoVals = [{% for m in metric_history %}{{ m.index_value }},{% endfor %}];
+new Chart(document.getElementById('ecoChart'), {
+  type: 'line',
+  data: {
+    labels: ecoLabels,
+    datasets: [{ label: 'Индекс экологичности (0–100)', data: ecoVals, borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.15)', fill: true }]
+  },
+  options: { responsive: true, scales: { y: { min: 0, max: 100 } } }
+});
+
+const extLabels = [{% for ext, sz in top_exts %}"{{ ext }}",{% endfor %}];
+const extVals = [{% for ext, sz in top_exts %}{{ (sz / (1024*1024)) | round(2) }},{% endfor %}];
+new Chart(document.getElementById('extChart'), {
+  type: 'bar',
+  data: {
+    labels: extLabels,
+    datasets: [{ label: 'Объём, МБ', data: extVals, backgroundColor: '#3b82f6' }]
+  },
+  options: { responsive: true, scales: { y: { beginAtZero: true } } }
+});
+</script>
+{% endblock %}

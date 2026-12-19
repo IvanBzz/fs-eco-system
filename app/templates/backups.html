@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Резервное копирование — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Резервное копирование и восстановление</h2>
+
+{% if user.role == 'admin' %}
+<div class="card">
+  <h3>Создать резервную копию</h3>
+  <form method="post" action="/backups/create" class="inline">
+    <select name="source_id" required>
+      {% for s in sources %}<option value="{{ s.id }}">{{ s.label }} ({{ s.path }})</option>{% endfor %}
+    </select>
+    <select name="kind">
+      <option value="full">Полная копия (full)</option>
+      <option value="incremental">Инкрементальная копия (incremental)</option>
+    </select>
+    <button type="submit" class="btn">Создать копию</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Реестр резервных копий</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Источник</th><th>Тип</th><th>Файлов</th><th>Размер, Б</th><th>SHA-256</th><th>Целостность</th><th>Создана</th><th>Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in backups %}
+      <tr>
+        <td>#{{ b.id }}</td>
+        <td>{{ src_map[b.source_id].label if b.source_id in src_map else b.source_id }}</td>
+        <td><span class="badge badge-admin">{{ b.kind }}</span></td>
+        <td>{{ b.files_count }}</td>
+        <td>{{ b.size_bytes }}</td>
+        <td class="mono">{{ b.checksum[:12] }}…</td>
+        <td>
+          {% if b.verified %}<span class="badge badge-ok">OK</span>{% else %}<span class="badge badge-bad">Ошибка</span>{% endif %}
+        </td>
+        <td>{{ b.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>
+          <form method="post" action="/backups/{{ b.id }}/verify" style="display:inline;">
+            <button type="submit" class="btn btn-secondary btn-sm">Проверить</button>
+          </form>
+          {% if user.role == 'admin' %}
+          <form method="post" action="/backups/{{ b.id }}/restore" class="inline" style="display:inline-flex;margin-top:4px;">
+            <input type="text" name="target_dir" placeholder="Каталог восст. (пусто=исх.)" style="width:180px;" />
+            <button type="submit" class="btn btn-accent btn-sm">Восстановить</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="muted">Резервные копии ещё не создавались.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

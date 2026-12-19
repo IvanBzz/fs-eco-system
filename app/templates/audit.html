@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Журнал аудита — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Журнал изменений и операций (Audit Log)</h2>
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Время (UTC)</th><th>Пользователь</th><th>Действие</th><th>Тип объекта</th><th>ID</th><th>Подробности</th></tr>
+    </thead>
+    <tbody>
+      {% for l in logs %}
+      <tr>
+        <td class="mono">{{ l.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td>{{ users_map.get(l.user_id, 'system') }}</td>
+        <td><span class="badge badge-admin">{{ l.action }}</span></td>
+        <td>{{ l.object_type }}</td>
+        <td>{{ l.object_id or '—' }}</td>
+        <td>{{ l.details or '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">Записей в журнале пока нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

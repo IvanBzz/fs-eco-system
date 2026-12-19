@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Вход — FS Ecology System{% endblock %}
+{% block content %}
+<div class="auth-wrap card">
+  <h2>Вход в систему</h2>
+  <p class="muted">Система оценки влияния количества объектов ФС на скорость операций с данными</p>
+  {% if error %}
+    <div class="alert alert-err">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/login">
+    <div class="form-row">
+      <label for="username">Имя пользователя</label>
+      <input type="text" id="username" name="username" required autofocus />
+    </div>
+    <div class="form-row">
+      <label for="password">Пароль</label>
+      <input type="password" id="password" name="password" required />
+    </div>
+    <button type="submit" class="btn" style="width:100%;">Войти</button>
+  </form>
+  <p class="muted" style="margin-top:14px;">
+    Нет аккаунта? <a href="/register">Зарегистрироваться</a>
+  </p>
+  <p class="muted" style="margin-top:8px;font-size:12px;">
+    Демо-доступ: <span class="mono">admin / admin123</span> (Администратор), <span class="mono">auditor / auditor123</span> (Аудитор).
+  </p>
+</div>
+{% endblock %}

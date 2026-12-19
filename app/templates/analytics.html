@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Экологичность и метрики — FS Ecology System{% endblock %}
+{% block content %}
+<h2>Оценка экологичности (токсичности) данных, стоимость и рекомендации</h2>
+
+<div class="card">
+  <form method="get" action="/analytics" class="inline">
+    <label><strong>Источник:</strong></label>
+    <select name="source_id" onchange="this.form.submit()">
+      {% for s in sources %}
+      <option value="{{ s.id }}" {% if selected_source and selected_source.id == s.id %}selected{% endif %}>{{ s.label }}</option>
+      {% endfor %}
+    </select>
+    <label>Порог «тёмных данных» (дней):</label>
+    <input type="number" name="dark_days" value="{{ dark_days }}" style="width:90px;" />
+    <button type="submit" class="btn btn-secondary btn-sm">Показать</button>
+    <a href="/analytics/export.csv{% if selected_source %}?source_id={{ selected_source.id }}{% endif %}" class="btn btn-accent btn-sm">Выгрузить CSV</a>
+  </form>
+</div>
+
+{% if selected_source and user.role == 'admin' %}
+<div class="card">
+  <h3>Пересчитать метрики, стоимость и энергопотребление</h3>
+  <form method="post" action="/analytics/calculate" class="inline">
+    <input type="hidden" name="source_id" value="{{ selected_source.id }}" />
+    <label>Тёмные данные (дней): <input type="number" name="dark_days" value="{{ dark_days }}" style="width:80px;" /></label>
+    <label>Стоимость (руб./ГБ/год): <input type="number" step="0.5" name="cost_per_gb_year" value="{{ default_cost }}" style="width:90px;" /></label>
+    <label>Энергия (кВт·ч/ГБ/год): <input type="number" step="0.01" name="energy_kwh_per_gb_year" value="{{ default_energy }}" style="width:90px;" /></label>
+    <button type="submit" class="btn">Рассчитать индекс</button>
+  </form>
+</div>
+{% endif %}
+
+{% if latest_metric %}
+<div class="grid-4">
+  <div class="kpi">
+    <div class="label">Интегральный индекс экологичности</div>
+    <div class="value">{{ latest_metric.index_value }} / 100</div>
+    <div class="sub">Токсичность (Абашин): {{ latest_metric.toxicity_value }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Плотность объектов и замедление</div>
+    <div class="value">{{ latest_metric.objects_per_gb }} об./ГБ</div>
+    <div class="sub">Коэффициент замедления k = {{ latest_metric.slowdown_k }}×</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Избыточность и актуальность</div>
+    <div class="value">{{ (latest_metric.dup_share * 100) | round(1) }}% / {{ (latest_metric.dark_share * 100) | round(1) }}%</div>
+    <div class="sub">Дубликаты / «Тёмные данные»</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Стоимость и энергопотребление</div>
+    <div class="value">{{ latest_metric.cost_rub_year }} ₽/год</div>
+    <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч/год (избыт.: {{ latest_metric.excess_cost_rub_year }} ₽)</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Практические рекомендации по снижению токсичности</h3>
+  <table>
+    <thead><tr><th>Категория</th><th>Рекомендация</th><th>Ожид. высвобождение, МБ</th><th>Ожид. ускорение</th></tr></thead>
+    <tbody>
+      {% for r in recommendations %}
+      <tr>
+        <td><span class="badge badge-admin">{{ r.category }}</span></td>
+        <td>{{ r.text }}</td>
+        <td>{{ r.expected_gain_mb }}</td>
+        <td>{{ r.expected_speedup }}×</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if redundancy %}
+<div class="grid-2">
+  <div class="card">
+    <h3>Группы полных дубликатов по SHA-256 ({{ redundancy.duplicate_groups | length }})</h3>
+    <table>
+      <thead><tr><th>SHA-256</th><th>Копий</th><th>Высвободить, Б</th></tr></thead>
+      <tbody>
+        {% for g in redundancy.duplicate_groups[:15] %}
+        <tr><td class="mono">{{ g.sha256 }}…</td><td>{{ g.count }}</td><td>{{ g.reclaimable_bytes }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="muted">Полные дубликаты не обнаружены.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3>«Тёмные данные» (без обращений > {{ dark_days }} дн.): {{ redundancy.dark_count }} файлов</h3>
+    <p class="muted">Средний возраст файлов: {{ redundancy.avg_age_days }} дн., макс.: {{ redundancy.max_age_days }} дн.</p>
+    <table>
+      <thead><tr><th>Файл</th><th>Размер, Б</th><th>Последний доступ</th></tr></thead>
+      <tbody>
+        {% for f in redundancy.dark_files[:15] %}
+        <tr><td>{{ f.name }}</td><td>{{ f.size }}</td><td>{{ f.accessed_at.strftime('%Y-%m-%d') if f.accessed_at else '—' }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="muted">«Тёмных данных» по заданному порогу не найдено.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Об авторе — FS Ecology System{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Об авторе и проекте</h2>
+  <table>
+    <tr><th style="width:260px;">ФИО автора</th><td>Безуглов Иван Владимирович</td></tr>
+    <tr><th>Учебное заведение и группа</th><td>Финансовый университет при Правительстве Российской Федерации, группа ИД23-2</td></tr>
+    <tr><th>Дисциплина</th><td>«Экология данных»</td></tr>
+    <tr><th>Тема курсовой работы</th><td>«Система оценки влияния количества объектов файловой системы на скорость операций с данными»</td></tr>
+    <tr><th>Научный руководитель</th><td>Эбрахим Али, старший преподаватель</td></tr>
+    <tr><th>Контактная информация</th><td>GitHub: <span class="mono">https://github.com/bezuglov-ivan/fs-eco-system</span></td></tr>
+    <tr><th>Даты реализации проекта</th><td>Октябрь 2026 — Декабрь 2026</td></tr>
+    <tr>
+      <th>Использованные технологии и опыт работы</th>
+      <td>
+        Python 3.11, FastAPI, Jinja2, SQLAlchemy ORM, SQLite / PostgreSQL, Redis + RQ (асинхронные очереди и кеширование),
+        Chart.js, passlib (bcrypt с солью), os.scandir / shutil / hashlib (SHA-256), pytest, Docker Compose, Git.
+        Проект объединяет опыт веб-разработки, проектирования реляционных БД, системного анализа производительности ФС и методик оценки токсичности данных В.Г. Абашина.
+      </td>
+    </tr>
+  </table>
+</div>
+{% endblock %}
