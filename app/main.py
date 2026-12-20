@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.database import SessionLocal, get_db, init_db
 from app.models import Backup, BenchmarkRun, FSObject, Metric, Source, User
 from app.queue_backend import queue_backend
-from app.routers import admin, analytics, auth, backups, benchmarks, objects, retention, sources
+from app.routers import admin, analytics, api, auth, backups, benchmarks, objects, retention, sources
 from app.security import ensure_default_users, get_optional_user
 from app.services.benchmark import compute_slowdown_table
 
@@ -43,6 +43,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_APP_DIR / "static")), name="
 templates = Jinja2Templates(directory=str(BASE_APP_DIR / "templates"))
 app.state.templates = templates
 
+app.include_router(api.router)
 app.include_router(auth.router)
 app.include_router(sources.router)
 app.include_router(objects.router)
@@ -102,45 +103,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     user = get_optional_user(request, db)
     if not user:
         return RedirectResponse(url="/login", status_code=303)
-
-    users_count = db.query(User).count()
-    sources_count = db.query(Source).count()
-    objects_count = db.query(FSObject).count()
-    total_size_bytes = db.query(func.coalesce(func.sum(FSObject.size), 0)).scalar() or 0
-    runs_count = db.query(BenchmarkRun).filter(BenchmarkRun.status == "completed").count()
-    backups_count = db.query(Backup).count()
-
-    latest_metric = db.query(Metric).order_by(Metric.calculated_at.desc()).first()
-    metric_history = (
-        db.query(Metric).order_by(Metric.calculated_at.asc()).limit(15).all()
-    )
-    bench_summary = compute_slowdown_table(db)
-
-    # Распределение объёма по типам/расширениям (топ-6)
-    ext_totals: dict[str, int] = {}
-    for name, sz in db.query(FSObject.name, FSObject.size).filter(FSObject.type == "file").all():
-        ext = "." + name.rsplit(".", 1)[1].lower() if "." in name else "(без расш.)"
-        ext_totals[ext] = ext_totals.get(ext, 0) + (sz or 0)
-    top_exts = sorted(ext_totals.items(), key=lambda x: x[1], reverse=True)[:6]
-
-    return templates.TemplateResponse(
-        request,
-        "dashboard.html",
-        {
-            "user": user,
-            "users_count": users_count,
-            "sources_count": sources_count,
-            "objects_count": objects_count,
-            "total_size_mb": round(total_size_bytes / (1024 * 1024), 2),
-            "runs_count": runs_count,
-            "backups_count": backups_count,
-            "latest_metric": latest_metric,
-            "metric_history": metric_history,
-            "bench_summary": bench_summary,
-            "top_exts": top_exts,
-            "queue_mode": queue_backend.mode,
-        },
-    )
+    return templates.TemplateResponse(request, "spa.html", {"user": user})
 
 
 @app.get("/about", response_class=HTMLResponse)
