@@ -314,8 +314,7 @@ def build_title_page(doc: Document):
         ("«ФИНАНСОВЫЙ УНИВЕРСИТЕТ ПРИ ПРАВИТЕЛЬСТВЕ РОССИЙСКОЙ ФЕДЕРАЦИИ»", True, 12),
         ("(Финансовый университет)", False, 12),
         ("", False, 12),
-        ("Факультет информационных технологий и анализа больших данных", False, 14),
-        ("Кафедра анализа данных и машинного обучения", False, 14),
+        ("Департамент анализа данных и машинного обучения", False, 14),
     ]
     for txt, is_bold, sz in lines_top:
         add_p(doc, txt, bold=is_bold, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=sz, space_after=2)
@@ -323,7 +322,7 @@ def build_title_page(doc: Document):
     for _ in range(4):
         add_p(doc, "", indent=False, line_spacing=1.5)
 
-    add_p(doc, "КУРСОВАЯ РАБОТА", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=16, space_after=6)
+    add_p(doc, "ПОЯСНИТЕЛЬНАЯ ЗАПИСКА К КУРСОВОЙ РАБОТЕ", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=15, space_after=6)
     add_p(doc, "по дисциплине «Экология данных»", align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=12)
     add_p(
         doc,
@@ -772,7 +771,37 @@ def build_document():
     )
     add_p(
         doc,
-        "Пользовательский интерфейс построен на шаблонах Jinja2 и библиотеке Chart.js. В главном меню предусмотрены разделы: «Дашборд» (сводные KPI, графики скорости операций, динамики индекса экологичности и распределения объёма по расширениям), «Источники», «Объекты ФС» (поиск по метаданным, сортировка, CRUD), «Бенчмарк», «Экологичность» (метрики, рекомендации, дубликаты, «тёмные данные», экспорт CSV), «Жизненный цикл», «Бэкапы», «Журнал», «Пользователи» (только для администратора) и обязательная страница «Об авторе». Нештатные ситуации (401, 403, 404, 500) перехватываются глобальными обработчиками FastAPI и выводят информативную страницу с рекомендациями по устранению проблемы без аварийного завершения сервера.",
+        "Пользовательский интерфейс реализован в формате одностраничного интерактивного веб-приложения (SPA) FS Lab v2.0 поверх JSON REST API (app/routers/api.py) с поддержкой светлой и тёмной темы. Навигация организована в виде верхней сегментированной панели из четырёх рабочих пространств: «Карта хранилища» (интерактивный Canvas Treemap с переходом внутрь каталогов, кольцевой SVG-индикатор здоровья, серверный браузер папок и мгновенный поиск по реестру объектов), «I/O Лаборатория» (пресеты замеров, живой терминал прогресса, графики Chart.js и контрольный референс В.Г. Абашина), «Оптимизация и TCO» (диагностика, пересчёт стоимости и энергопотребления, вкладки рекомендаций, дубликатов SHA-256, версий файлов, неактивных данных и политик retention) и «Снимки и аудит» (цепочки полных и инкрементальных бэкапов, управление ролями RBAC и журнал аудита). На рис. 2.3–2.8 приведены экранные формы работающего приложения.",
+    )
+    screens_dir = RES_DIR / "screenshots"
+    add_figure(doc, screens_dir / "screen_01_login.png", "2.3", "Экран авторизации веб-системы FS Lab v2.0")
+    add_figure(doc, screens_dir / "screen_02_explorer.png", "2.4", "Рабочее пространство «Карта хранилища»: Canvas Treemap, инспектор здоровья и реестр объектов")
+    add_figure(doc, screens_dir / "screen_06_dark.png", "2.5", "Тёмная тема оформления интерфейса «Карта хранилища»")
+    add_figure(doc, screens_dir / "screen_03_benchmark.png", "2.6", "Рабочее пространство «I/O Лаборатория»: параметры стенда, терминал и график зависимости скорости")
+    add_figure(doc, screens_dir / "screen_04_health.png", "2.7", "Рабочее пространство «Оптимизация и TCO»: расчёт метрик, стоимости, энергии и рекомендаций")
+    add_figure(doc, screens_dir / "screen_05_snapshots.png", "2.8", "Рабочее пространство «Снимки и аудит»: резервные копии с SHA-256, роли RBAC и журнал аудита")
+
+    add_gost_table(
+        doc,
+        "2.2а",
+        "Структура программных модулей и пакетов проекта fs_eco_system",
+        ["Пакет / модуль", "Назначение и ключевые компоненты"],
+        [
+            ["app/config.py", "Загрузка конфигурации, генерация SECRET_KEY, белый список каталогов, удельные тарифы и веса индекса"],
+            ["app/database.py", "Инициализация SQLAlchemy 2.0, включение PRAGMA foreign_keys=ON для SQLite, фабрика сессий"],
+            ["app/models.py", "ORM-описание 11 таблиц БД (User, Source, FSObject, Dataset, BenchmarkRun, Measurement, Metric, Recommendation, Backup, AuditLog, RetentionRule)"],
+            ["app/security.py", "Хеширование паролей bcrypt с солью (passlib), подписанные cookie-сессии (itsdangerous), зависимости RBAC"],
+            ["app/queue_backend.py", "Адаптер к Redis + RQ (кеш сводки бенчмарков и очередь фоновых задач) с fallback на ThreadPoolExecutor"],
+            ["app/routers/api.py", "JSON REST API для SPA-клиента: /api/overview, /api/browse, /api/sources/{id}/treemap, /api/benchmarks/suite, /api/analytics, /api/backups"],
+            ["app/services/inventory.py", "Рекурсивная инвентаризация каталогов через os.scandir и потоковый расчёт SHA-256"],
+            ["app/services/benchmark.py", "Генератор тестовых наборов, замер scan/copy/hash (3 повтора, медиана), расчёт коэффициента замедления k"],
+            ["app/services/redundancy.py", "Обнаружение полных дубликатов (SHA-256), версий файлов и «тёмных данных» без двойного учёта"],
+            ["app/services/metrics.py", "Расчёт 4 групп метрик, токсичности [0; 1], интегрального индекса (0–100), TCO, энергопотребления и рекомендаций"],
+            ["app/services/backup.py", "Полное и инкрементальное резервное копирование (ZIP + манифест), проверка SHA-256, восстановление по цепочке и защита от Zip Slip"],
+            ["app/services/retention.py", "Политики жизненного цикла: отбор кандидатов по маске и возрасту, архивирование и подтверждённое удаление"],
+            ["app/static/spa.js, spa.css", "SPA-клиент FS Lab v2.0: алгоритм Squarified Treemap на Canvas, live-терминал бенчмарка, графики Chart.js, светлая/тёмная тема"],
+        ],
+        col_widths_cm=[4.5, 12.0],
     )
     add_p(
         doc,
@@ -817,10 +846,10 @@ def build_document():
 
     add_p(
         doc,
-        "Наглядная зависимость пропускной способности и коэффициента замедления k от числа файлов показана на рис. 2.3 и 2.4.",
+        "Наглядная зависимость пропускной способности и коэффициента замедления k от числа файлов показана на рис. 2.9 и 2.10.",
     )
-    add_figure(doc, RES_DIR / "fig_throughput_vs_objects.png", "2.3", "Зависимость медианной скорости операций от количества файлов при фиксированном объёме")
-    add_figure(doc, RES_DIR / "fig_slowdown_k.png", "2.4", "Коэффициент замедления операций k относительно базового набора (1 000 файлов)")
+    add_figure(doc, RES_DIR / "fig_throughput_vs_objects.png", "2.9", "Зависимость медианной скорости операций от количества файлов при фиксированном объёме")
+    add_figure(doc, RES_DIR / "fig_slowdown_k.png", "2.10", "Коэффициент замедления операций k относительно базового набора (1 000 файлов)")
 
     # Динамический анализ реальных цифр эксперимента
     copy_pts = sorted([r for r in summary if r["operation"] == "copy"], key=lambda x: x["object_count"])
@@ -951,9 +980,14 @@ def build_document():
     )
     add_code_block(doc, "Вывод команды git log --pretty=format:\"%h | %ad | %s\" --date=short:", get_git_log())
 
-    doc.save(str(OUT_DOCX))
-    fn.inject_into_docx(OUT_DOCX)
-    print(f"Пояснительная записка сохранена: {OUT_DOCX}")
+    target_out = OUT_DOCX
+    try:
+        doc.save(str(target_out))
+    except PermissionError:
+        target_out = OUT_DOCX.with_name(OUT_DOCX.stem + "_v2.docx")
+        doc.save(str(target_out))
+    fn.inject_into_docx(target_out)
+    print(f"Пояснительная записка сохранена: {target_out}")
 
 
 if __name__ == "__main__":
