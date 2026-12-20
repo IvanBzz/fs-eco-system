@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Жизненный цикл (Retention) — FS Ecology System{% endblock %}
-{% block content %}
-<h2>Управление жизненным циклом данных (Retention)</h2>
+{% block title %}Жизненный цикл — FS Pulse{% endblock %}
+{% block page_title %}Политики жизненного цикла данных (Retention){% endblock %}
 
+{% block content %}
 <div class="card">
   <form method="get" action="/retention" class="inline">
-    <label><strong>Фильтр по источнику:</strong></label>
+    <label class="muted"><strong>Фильтр по источнику:</strong></label>
     <select name="source_id" onchange="this.form.submit()">
       <option value="">Все источники</option>
       {% for s in sources %}
@@ -18,7 +18,12 @@
 
 {% if user.role == 'admin' %}
 <div class="card">
-  <h3>Создать правило хранения</h3>
+  <div class="card-header">
+    <div>
+      <h3>Создать правило хранения</h3>
+      <div class="card-sub">Автоматический перевод в холодный архив или подтверждённое удаление устаревших файлов</div>
+    </div>
+  </div>
   <form method="post" action="/retention/add" class="inline">
     <input type="text" name="name" placeholder="Название правила" required />
     <input type="text" name="extension_pattern" placeholder="Расширения (.log,.tmp или *)" value="*" />
@@ -33,35 +38,37 @@
 {% endif %}
 
 <div class="card">
-  <h3>Активные правила</h3>
-  <table>
-    <thead>
-      <tr><th>ID</th><th>Правило</th><th>Маска</th><th>Неактивность (дн.)</th><th>Действие</th><th>Кандидатов</th><th>Высвободить, МБ</th>{% if user.role == 'admin' %}<th>Применение</th>{% endif %}</tr>
-    </thead>
-    <tbody>
-      {% for r in rules %}
-      <tr>
-        <td>{{ r.id }}</td>
-        <td><strong>{{ r.name }}</strong></td>
-        <td class="mono">{{ r.extension_pattern }}</td>
-        <td>{{ r.max_inactive_days }}</td>
-        <td><span class="badge {% if r.action == 'delete' %}badge-bad{% else %}badge-warn{% endif %}">{{ r.action }}</span></td>
-        <td>{{ candidates_map[r.id].count }}</td>
-        <td>{{ candidates_map[r.id].size_mb }}</td>
-        {% if user.role == 'admin' %}
-        <td>
-          <form method="post" action="/retention/{{ r.id }}/apply" class="inline" onsubmit="return confirm('Применить правило к выбранным файлам?');">
-            <input type="hidden" name="source_id" value="{{ source_id or '' }}" />
-            <input type="hidden" name="confirm" value="yes" />
-            <button type="submit" class="btn {% if r.action == 'delete' %}btn-danger{% else %}btn-accent{% endif %} btn-sm">Применить</button>
-          </form>
-        </td>
-        {% endif %}
-      </tr>
-      {% else %}
-      <tr><td colspan="8" class="muted">Правила хранения ещё не заданы.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-header"><h3>Активные политики retention</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Правило</th><th>Маска</th><th>Неактивность (дн.)</th><th>Действие</th><th>Кандидатов</th><th>Высвободить, МБ</th>{% if user.role == 'admin' %}<th>Применение</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td class="mono">#{{ r.id }}</td>
+          <td><strong>{{ r.name }}</strong></td>
+          <td class="mono">{{ r.extension_pattern }}</td>
+          <td class="mono">{{ r.max_inactive_days }}</td>
+          <td><span class="badge {% if r.action == 'delete' %}badge-bad{% else %}badge-warn{% endif %}">{{ r.action }}</span></td>
+          <td class="mono">{{ candidates_map[r.id].count }}</td>
+          <td class="mono">{{ candidates_map[r.id].size_mb }}</td>
+          {% if user.role == 'admin' %}
+          <td>
+            <form method="post" action="/retention/{{ r.id }}/apply" class="inline" onsubmit="return confirm('Применить правило к выбранным файлам?');">
+              <input type="hidden" name="source_id" value="{{ source_id or '' }}" />
+              <input type="hidden" name="confirm" value="yes" />
+              <button type="submit" class="btn {% if r.action == 'delete' %}btn-danger{% else %}btn-accent{% endif %} btn-sm">Применить</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted">Правила хранения ещё не заданы.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

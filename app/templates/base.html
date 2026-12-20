@@ -1,53 +1,132 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}FS Ecology System{% endblock %}</title>
+  <title>{% block title %}FS Pulse — Storage Telemetry{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    (function() {
+      const saved = localStorage.getItem('fspulse_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('fspulse_theme', next);
+    }
+  </script>
 </head>
 <body>
-  <nav class="topbar">
-    <div class="links">
-      <a href="/" class="brand">FS Ecology System</a>
-      {% if user %}
-      <a href="/">Дашборд</a>
-      <a href="/sources">Источники</a>
-      <a href="/objects">Объекты ФС</a>
-      <a href="/benchmarks">Бенчмарк</a>
-      <a href="/analytics">Экологичность</a>
-      <a href="/retention">Жизненный цикл</a>
-      <a href="/backups">Бэкапы</a>
-      <a href="/audit">Журнал</a>
-      {% if user.role == 'admin' %}
-      <a href="/admin/users">Пользователи</a>
-      {% endif %}
-      {% endif %}
-      <a href="/about">Об авторе</a>
-    </div>
-    <div class="user-box">
-      {% if user %}
-        <span>{{ user.username }}</span>
-        <span class="badge badge-{{ user.role }}">{{ user.role }}</span>
-        <form method="post" action="/logout" style="margin:0;">
-          <button type="submit" class="btn btn-secondary btn-sm">Выход</button>
-        </form>
-      {% else %}
-        <a href="/login">Вход</a>
-        <a href="/register">Регистрация</a>
-      {% endif %}
-    </div>
-  </nav>
+  {% block shell %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a href="/" class="brand-block">
+        <div class="brand-logo">FS</div>
+        <div>
+          <div class="brand-title">FS Pulse</div>
+          <div class="brand-sub">Storage Telemetry &amp; I/O</div>
+        </div>
+      </a>
 
-  <main class="container">
-    {% if msg %}
-      <div class="alert alert-ok">{{ msg }}</div>
-    {% endif %}
-    {% if err %}
-      <div class="alert alert-err">{{ err }}</div>
-    {% endif %}
-    {% block content %}{% endblock %}
-  </main>
+      <nav class="nav-list">
+        {% if user %}
+        {% set p = request.url.path %}
+        <div class="nav-section-label">Мониторинг</div>
+        <a href="/" class="nav-item {% if p == '/' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          Дашборд
+        </a>
+        <a href="/benchmarks" class="nav-item {% if p.startswith('/benchmarks') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          I/O Бенчмарк
+        </a>
+        <a href="/analytics" class="nav-item {% if p.startswith('/analytics') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          Аудит и здоровье
+        </a>
+
+        <div class="nav-section-label">Хранилище</div>
+        <a href="/sources" class="nav-item {% if p.startswith('/sources') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          Источники
+        </a>
+        <a href="/objects" class="nav-item {% if p.startswith('/objects') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          Реестр объектов
+        </a>
+        <a href="/retention" class="nav-item {% if p.startswith('/retention') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Жизненный цикл
+        </a>
+        <a href="/backups" class="nav-item {% if p.startswith('/backups') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Резервные копии
+        </a>
+
+        <div class="nav-section-label">Система</div>
+        <a href="/audit" class="nav-item {% if p.startswith('/audit') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Журнал аудита
+        </a>
+        {% if user.role == 'admin' %}
+        <a href="/admin/users" class="nav-item {% if p.startswith('/admin') %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Пользователи
+        </a>
+        {% endif %}
+        {% endif %}
+        <a href="/about" class="nav-item {% if request.url.path == '/about' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          О системе и авторе
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        {% if user %}
+        <div class="user-pill">
+          <div class="user-avatar">{{ user.username[:2] }}</div>
+          <div class="user-meta">
+            <div class="user-name">{{ user.username }}</div>
+            <div class="user-role">{{ 'Администратор' if user.role == 'admin' else 'Аудитор' }}</div>
+          </div>
+        </div>
+        <div class="footer-actions">
+          <button type="button" onclick="toggleTheme()" class="btn btn-secondary btn-sm" style="flex:1;">Тема</button>
+          <form method="post" action="/logout" style="flex:1;margin:0;">
+            <button type="submit" class="btn btn-danger btn-sm" style="width:100%;">Выход</button>
+          </form>
+        </div>
+        {% else %}
+        <button type="button" onclick="toggleTheme()" class="btn btn-secondary btn-sm">Сменить тему</button>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="page-title-bar">
+          <h1>{% block page_title %}Обзор хранилища{% endblock %}</h1>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          {% block topbar_actions %}{% endblock %}
+          <span class="status-dot">System Online</span>
+        </div>
+      </header>
+
+      <main class="content">
+        {% if msg %}
+          <div class="alert alert-ok">{{ msg }}</div>
+        {% endif %}
+        {% if err %}
+          <div class="alert alert-err">{{ err }}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% endblock %}
 </body>
 </html>

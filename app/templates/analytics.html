@@ -1,32 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Экологичность и метрики — FS Ecology System{% endblock %}
-{% block content %}
-<h2>Оценка экологичности (токсичности) данных, стоимость и рекомендации</h2>
+{% block title %}Аудит и здоровье — FS Pulse{% endblock %}
+{% block page_title %}Аудит структуры данных, TCO и симулятор оптимизации{% endblock %}
+{% block topbar_actions %}
+  <a href="/analytics/export.csv{% if selected_source %}?source_id={{ selected_source.id }}{% endif %}" class="btn btn-secondary btn-sm">Экспорт CSV</a>
+{% endblock %}
 
+{% block content %}
 <div class="card">
   <form method="get" action="/analytics" class="inline">
-    <label><strong>Источник:</strong></label>
+    <label class="muted"><strong>Источник:</strong></label>
     <select name="source_id" onchange="this.form.submit()">
       {% for s in sources %}
       <option value="{{ s.id }}" {% if selected_source and selected_source.id == s.id %}selected{% endif %}>{{ s.label }}</option>
       {% endfor %}
     </select>
-    <label>Порог «тёмных данных» (дней):</label>
+    <label class="muted">Порог неактивности (дн.):</label>
     <input type="number" name="dark_days" value="{{ dark_days }}" style="width:90px;" />
-    <button type="submit" class="btn btn-secondary btn-sm">Показать</button>
-    <a href="/analytics/export.csv{% if selected_source %}?source_id={{ selected_source.id }}{% endif %}" class="btn btn-accent btn-sm">Выгрузить CSV</a>
+    <button type="submit" class="btn btn-secondary btn-sm">Обновить срез</button>
   </form>
 </div>
 
 {% if selected_source and user.role == 'admin' %}
 <div class="card">
-  <h3>Пересчитать метрики, стоимость и энергопотребление</h3>
+  <div class="card-header">
+    <div>
+      <h3>Параметры расчёта Health Score, стоимости и энергопотребления</h3>
+      <div class="card-sub">Удельные тарифы СХД/облака и порог «тёмных данных» настраиваются под вашу инфраструктуру</div>
+    </div>
+  </div>
   <form method="post" action="/analytics/calculate" class="inline">
     <input type="hidden" name="source_id" value="{{ selected_source.id }}" />
-    <label>Тёмные данные (дней): <input type="number" name="dark_days" value="{{ dark_days }}" style="width:80px;" /></label>
-    <label>Стоимость (руб./ГБ/год): <input type="number" step="0.5" name="cost_per_gb_year" value="{{ default_cost }}" style="width:90px;" /></label>
-    <label>Энергия (кВт·ч/ГБ/год): <input type="number" step="0.01" name="energy_kwh_per_gb_year" value="{{ default_energy }}" style="width:90px;" /></label>
-    <button type="submit" class="btn">Рассчитать индекс</button>
+    <label class="muted">Неактивность (дн.): <input type="number" name="dark_days" value="{{ dark_days }}" style="width:82px;" /></label>
+    <label class="muted">Тариф (₽/ГБ/год): <input type="number" step="0.5" name="cost_per_gb_year" value="{{ default_cost }}" style="width:92px;" /></label>
+    <label class="muted">Энергия (кВт·ч/ГБ/год): <input type="number" step="0.01" name="energy_kwh_per_gb_year" value="{{ default_energy }}" style="width:92px;" /></label>
+    <button type="submit" class="btn">Пересчитать аудит</button>
   </form>
 </div>
 {% endif %}
@@ -34,91 +41,174 @@
 {% if latest_metric %}
 <div class="grid-4">
   <div class="kpi">
-    <div class="label">Интегральный индекс экологичности</div>
-    <div class="value">{{ latest_metric.index_value }} / 100</div>
-    <div class="sub">Токсичность (Абашин): {{ latest_metric.toxicity_value }}</div>
+    <div class="kpi-top"><span class="label">Health Score</span><span class="kpi-icon emerald">★</span></div>
+    <div class="value">{{ latest_metric.index_value }}<span style="font-size:15px;color:var(--text-muted);"> / 100</span></div>
+    <div class="progress-track">
+      <div class="progress-fill {% if latest_metric.index_value >= 75 %}good{% elif latest_metric.index_value >= 50 %}warn{% else %}bad{% endif %}" style="width:{{ latest_metric.index_value }}%;"></div>
+    </div>
+    <div class="sub">Индекс токсичности: {{ latest_metric.toxicity_value }}</div>
   </div>
+
   <div class="kpi">
-    <div class="label">Плотность объектов и замедление</div>
-    <div class="value">{{ latest_metric.objects_per_gb }} об./ГБ</div>
-    <div class="sub">Коэффициент замедления k = {{ latest_metric.slowdown_k }}×</div>
+    <div class="kpi-top"><span class="label">Фрагментация ФС</span><span class="kpi-icon amber">⚡</span></div>
+    <div class="value">{{ "{:,.0f}".format(latest_metric.objects_per_gb).replace(",", " ") }} <span style="font-size:13px;color:var(--text-muted);">об./ГБ</span></div>
+    <div class="sub">Замедление операций: <strong>{{ latest_metric.slowdown_k }}×</strong></div>
   </div>
+
   <div class="kpi">
-    <div class="label">Избыточность и актуальность</div>
-    <div class="value">{{ (latest_metric.dup_share * 100) | round(1) }}% / {{ (latest_metric.dark_share * 100) | round(1) }}%</div>
-    <div class="sub">Дубликаты / «Тёмные данные»</div>
+    <div class="kpi-top"><span class="label">Дубликаты / Неактивные</span><span class="kpi-icon">◫</span></div>
+    <div class="value">{{ (latest_metric.dup_share * 100) | round(1) }}% <span style="color:var(--text-muted);font-size:18px;">/</span> {{ (latest_metric.dark_share * 100) | round(1) }}%</div>
+    <div class="sub">Дефекты метаданных: {{ (latest_metric.quality_issues_share * 100) | round(1) }}%</div>
   </div>
+
   <div class="kpi">
-    <div class="label">Стоимость и энергопотребление</div>
-    <div class="value">{{ latest_metric.cost_rub_year }} ₽/год</div>
-    <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч/год (избыт.: {{ latest_metric.excess_cost_rub_year }} ₽ / {{ latest_metric.excess_energy_kwh_year }} кВт·ч)</div>
+    <div class="kpi-top"><span class="label">TCO и энергопрофиль</span><span class="kpi-icon rose">₽</span></div>
+    <div class="value">{{ latest_metric.cost_rub_year }} ₽<span style="font-size:13px;color:var(--text-muted);">/год</span></div>
+    <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч · Избыт.: {{ latest_metric.excess_cost_rub_year }} ₽ / {{ latest_metric.excess_energy_kwh_year }} кВт·ч</div>
   </div>
 </div>
 
+<!-- Интерактивный What-If симулятор оптимизации -->
 <div class="card">
-  <h3>Практические рекомендации по снижению токсичности</h3>
-  <table>
-    <thead><tr><th>Категория</th><th>Рекомендация</th><th>Ожид. высвобождение, МБ</th><th>Ожид. ускорение</th></tr></thead>
-    <tbody>
-      {% for r in recommendations %}
-      <tr>
-        <td><span class="badge badge-admin">{{ r.category }}</span></td>
-        <td>{{ r.text }}</td>
-        <td>{{ r.expected_gain_mb }}</td>
-        <td>{{ r.expected_speedup }}×</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-header">
+    <div>
+      <h3>Симулятор оптимизации хранилища (What-If)</h3>
+      <div class="card-sub">Оцените эффект от упаковки мелких файлов, дедупликации и архивирования до применения изменений</div>
+    </div>
+  </div>
+  <div class="sim-grid">
+    <div>
+      <div class="sim-slider-row">
+        <label><span>Контейнеризация мелких файлов (tar/squashfs)</span><strong id="valPack">50%</strong></label>
+        <input type="range" id="slPack" min="0" max="90" value="50" oninput="updateSim()" />
+      </div>
+      <div class="sim-slider-row">
+        <label><span>Дедупликация точных копий (SHA-256)</span><strong id="valDedup">80%</strong></label>
+        <input type="range" id="slDedup" min="0" max="100" value="80" oninput="updateSim()" />
+      </div>
+      <div class="sim-slider-row">
+        <label><span>Перевод неактивных данных в холодный архив</span><strong id="valDark">60%</strong></label>
+        <input type="range" id="slDark" min="0" max="100" value="60" oninput="updateSim()" />
+      </div>
+    </div>
+    <div class="sim-output">
+      <div class="muted" style="font-size:12px;">Прогнозный Health Score после оптимизации</div>
+      <div class="big" id="simScore">—</div>
+      <div style="margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:4px;">
+        <div>Ожидаемое ускорение I/O: <strong id="simSpeedup">—</strong></div>
+        <div>Снижение TCO: <strong id="simCostSave">—</strong></div>
+        <div>Экономия энергии: <strong id="simEnergySave">—</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const baseScore = {{ latest_metric.index_value }};
+const baseSlowdown = {{ latest_metric.slowdown_k }};
+const baseExcessCost = {{ latest_metric.excess_cost_rub_year }};
+const baseExcessEnergy = {{ latest_metric.excess_energy_kwh_year }};
+
+function updateSim() {
+  const p = Number(document.getElementById('slPack').value);
+  const d = Number(document.getElementById('slDedup').value);
+  const a = Number(document.getElementById('slDark').value);
+  document.getElementById('valPack').textContent = p + '%';
+  document.getElementById('valDedup').textContent = d + '%';
+  document.getElementById('valDark').textContent = a + '%';
+
+  const gainScore = (100 - baseScore) * (0.50 * (p / 100) + 0.25 * (d / 100) + 0.25 * (a / 100));
+  const newScore = Math.min(99.5, baseScore + gainScore);
+  const speedup = 1 + Math.max(0, baseSlowdown - 1) * (p / 100) * 0.78;
+  const cleanupRatio = Math.min(1, (d * 0.55 + a * 0.45) / 100);
+  const costSave = baseExcessCost * cleanupRatio;
+  const energySave = baseExcessEnergy * cleanupRatio;
+
+  document.getElementById('simScore').textContent = newScore.toFixed(1) + ' / 100';
+  document.getElementById('simSpeedup').textContent = speedup.toFixed(2) + '×';
+  document.getElementById('simCostSave').textContent = costSave.toFixed(2) + ' ₽/год';
+  document.getElementById('simEnergySave').textContent = energySave.toFixed(4) + ' кВт·ч/год';
+}
+updateSim();
+</script>
+
+<div class="card">
+  <div class="card-header"><h3>План практических рекомендаций</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Категория</th><th>Рекомендация</th><th>Высвобождение, МБ</th><th>Ожид. ускорение</th></tr></thead>
+      <tbody>
+        {% for r in recommendations %}
+        <tr>
+          <td><span class="badge badge-admin">{{ r.category }}</span></td>
+          <td>{{ r.text }}</td>
+          <td class="mono">{{ r.expected_gain_mb }}</td>
+          <td><span class="badge badge-ok">{{ r.expected_speedup }}×</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endif %}
 
 {% if redundancy %}
 <div class="grid-2">
   <div class="card">
-    <h3>Группы полных дубликатов по SHA-256 ({{ redundancy.duplicate_groups | length }})</h3>
-    <table>
-      <thead><tr><th>SHA-256</th><th>Копий</th><th>Высвободить, Б</th></tr></thead>
-      <tbody>
-        {% for g in redundancy.duplicate_groups[:15] %}
-        <tr><td class="mono">{{ g.sha256 }}…</td><td>{{ g.count }}</td><td>{{ g.reclaimable_bytes }}</td></tr>
-        {% else %}
-        <tr><td colspan="3" class="muted">Полные дубликаты не обнаружены.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="card-header"><h3>Полные дубликаты по SHA-256 ({{ redundancy.duplicate_groups | length }})</h3></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>SHA-256</th><th>Копий</th><th>Высвободить, Б</th></tr></thead>
+        <tbody>
+          {% for g in redundancy.duplicate_groups[:15] %}
+          <tr><td class="mono">{{ g.sha256 }}…</td><td>{{ g.count }}</td><td class="mono">{{ g.reclaimable_bytes }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="muted">Полные дубликаты не обнаружены.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
   <div class="card">
-    <h3>«Тёмные данные» (без обращений > {{ dark_days }} дн.): {{ redundancy.dark_count }} файлов</h3>
-    <p class="muted">Средний возраст файлов: {{ redundancy.avg_age_days }} дн., макс.: {{ redundancy.max_age_days }} дн.</p>
+    <div class="card-header">
+      <div>
+        <h3>Неактивные («тёмные») данные ({{ redundancy.dark_count }})</h3>
+        <div class="card-sub">Средний возраст: {{ redundancy.avg_age_days }} дн. · Макс.: {{ redundancy.max_age_days }} дн.</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Размер, Б</th><th>Последний доступ</th></tr></thead>
+        <tbody>
+          {% for f in redundancy.dark_files[:15] %}
+          <tr><td>{{ f.name }}</td><td class="mono">{{ f.size }}</td><td>{{ f.accessed_at.strftime('%Y-%m-%d') if f.accessed_at else '—' }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="muted">Неактивных файлов по заданному порогу не найдено.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if redundancy.version_groups %}
+<div class="card">
+  <div class="card-header"><h3>Версии одного объекта ({{ redundancy.version_groups | length }} групп)</h3></div>
+  <div class="table-wrap">
     <table>
-      <thead><tr><th>Файл</th><th>Размер, Б</th><th>Последний доступ</th></tr></thead>
+      <thead><tr><th>Базовое имя</th><th>Версий</th><th>Высвободить, Б</th><th>Файлы</th></tr></thead>
       <tbody>
-        {% for f in redundancy.dark_files[:15] %}
-        <tr><td>{{ f.name }}</td><td>{{ f.size }}</td><td>{{ f.accessed_at.strftime('%Y-%m-%d') if f.accessed_at else '—' }}</td></tr>
-        {% else %}
-        <tr><td colspan="3" class="muted">«Тёмных данных» по заданному порогу не найдено.</td></tr>
+        {% for vg in redundancy.version_groups[:15] %}
+        <tr>
+          <td><strong>{{ vg.base_name }}</strong></td>
+          <td>{{ vg.count }}</td>
+          <td class="mono">{{ vg.reclaimable_bytes }}</td>
+          <td class="mono">{{ vg.files | map(attribute='name') | join(', ') }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</div>
-{% if redundancy.version_groups %}
-<div class="card">
-  <h3>Версии одного объекта ({{ redundancy.version_groups | length }} групп)</h3>
-  <table>
-    <thead><tr><th>Базовое имя</th><th>Версий</th><th>Высвободить, Б</th><th>Файлы</th></tr></thead>
-    <tbody>
-      {% for vg in redundancy.version_groups[:15] %}
-      <tr>
-        <td><strong>{{ vg.base_name }}</strong></td>
-        <td>{{ vg.count }}</td>
-        <td>{{ vg.reclaimable_bytes }}</td>
-        <td class="mono">{{ vg.files | map(attribute='name') | join(', ') }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
 </div>
 {% endif %}
 {% endif %}

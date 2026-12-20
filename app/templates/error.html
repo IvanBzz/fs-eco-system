@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Ошибка {{ code }} — FS Ecology System{% endblock %}
+{% block title %}Ошибка {{ code }} — FS Pulse{% endblock %}
+{% block page_title %}Обработка ошибки {{ code }}{% endblock %}
+
 {% block content %}
-<div class="card" style="max-width:640px;margin:40px auto;text-align:center;">
-  <h1 style="font-size:52px;margin:0;color:#b91c1c;">{{ code }}</h1>
-  <h2>{{ title }}</h2>
-  <p>{{ detail }}</p>
-  <p class="muted">{{ hint }}</p>
-  <div style="margin-top:20px;">
-    <a href="/" class="btn">На главную</a>
+<div class="card" style="max-width:600px;margin:40px auto;text-align:center;padding:36px;">
+  <div style="font-size:56px;font-weight:700;color:var(--rose);line-height:1;">{{ code }}</div>
+  <h2 style="margin:14px 0 8px;font-size:20px;">{{ title }}</h2>
+  <p style="margin:0 0 8px;">{{ detail }}</p>
+  <p class="muted" style="margin:0 0 24px;">{{ hint }}</p>
+  <div style="display:flex;gap:10px;justify-content:center;">
+    <a href="/" class="btn">На дашборд</a>
     <a href="/login" class="btn btn-secondary">Страница входа</a>
   </div>
 </div>

@@ -1,24 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Об авторе — FS Ecology System{% endblock %}
+{% block title %}О системе и авторе — FS Pulse{% endblock %}
+{% block page_title %}О системе и авторе проекта{% endblock %}
+
 {% block content %}
 <div class="card">
-  <h2>Об авторе и проекте</h2>
-  <table>
-    <tr><th style="width:260px;">ФИО автора</th><td>Безуглов Иван Владимирович</td></tr>
-    <tr><th>Учебное заведение и группа</th><td>Финансовый университет при Правительстве Российской Федерации, группа ИД23-2</td></tr>
-    <tr><th>Дисциплина</th><td>«Экология данных»</td></tr>
-    <tr><th>Тема курсовой работы</th><td>«Система оценки влияния количества объектов файловой системы на скорость операций с данными»</td></tr>
-    <tr><th>Научный руководитель</th><td>Эбрахим Али, старший преподаватель</td></tr>
-    <tr><th>Контактная информация</th><td>GitHub: <span class="mono">https://github.com/bezuglov-ivan/fs-eco-system</span></td></tr>
-    <tr><th>Даты реализации проекта</th><td>Октябрь 2026 — Декабрь 2026</td></tr>
-    <tr>
-      <th>Использованные технологии и опыт работы</th>
-      <td>
-        Python 3.11, FastAPI, Jinja2, SQLAlchemy ORM, SQLite / PostgreSQL, Redis + RQ (асинхронные очереди и кеширование),
-        Chart.js, passlib (bcrypt с солью), os.scandir / shutil / hashlib (SHA-256), pytest, Docker Compose, Git.
-        Проект объединяет опыт веб-разработки, проектирования реляционных БД, системного анализа производительности ФС и методик оценки токсичности данных В.Г. Абашина.
-      </td>
-    </tr>
-  </table>
+  <div class="card-header">
+    <div>
+      <h3>FS Pulse — система телеметрии и анализа производительности файловых систем</h3>
+      <div class="card-sub">Разработано в рамках курсовой работы по дисциплине «Экология данных»</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <tr><th style="width:260px;">Автор</th><td><strong>Безуглов Иван Владимирович</strong></td></tr>
+      <tr><th>Учебное заведение и группа</th><td>Финансовый университет при Правительстве Российской Федерации, группа ИД23-2</td></tr>
+      <tr><th>Тема исследования</th><td>«Система оценки влияния количества объектов файловой системы на скорость операций с данными»</td></tr>
+      <tr><th>Научный руководитель</th><td>Эбрахим Али, старший преподаватель</td></tr>
+      <tr><th>Репозиторий и контакты</th><td class="mono">https://github.com/bezuglov-ivan/fs-eco-system</td></tr>
+      <tr><th>Период разработки</th><td>Октябрь 2026 — Декабрь 2026</td></tr>
+      <tr>
+        <th>Стек и инженерная экспертиза</th>
+        <td>
+          Python 3.11, FastAPI, Jinja2, SQLAlchemy 2.0 ORM, SQLite / PostgreSQL, Redis + RQ (асинхронная очередь и кеширование),
+          Chart.js, passlib (bcrypt с солью), os.scandir / shutil / hashlib (SHA-256), pytest, Docker Compose, Git.
+        </td>
+      </tr>
+    </table>
+  </div>
 </div>
 {% endblock %}

@@ -1,28 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Вход — FS Ecology System{% endblock %}
-{% block content %}
-<div class="auth-wrap card">
-  <h2>Вход в систему</h2>
-  <p class="muted">Система оценки влияния количества объектов ФС на скорость операций с данными</p>
-  {% if error %}
-    <div class="alert alert-err">{{ error }}</div>
-  {% endif %}
-  <form method="post" action="/login">
-    <div class="form-row">
-      <label for="username">Имя пользователя</label>
-      <input type="text" id="username" name="username" required autofocus />
+{% block title %}Вход — FS Pulse{% endblock %}
+{% block shell %}
+<div class="auth-page">
+  <section class="auth-hero">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="brand-logo" style="width:42px;height:42px;font-size:18px;">FS</div>
+      <div>
+        <div style="font-weight:700;font-size:18px;">FS Pulse</div>
+        <div style="font-size:12px;color:#94a3b8;">Storage Telemetry &amp; Filesystem I/O Suite</div>
+      </div>
     </div>
-    <div class="form-row">
-      <label for="password">Пароль</label>
-      <input type="password" id="password" name="password" required />
+
+    <div>
+      <h1>Управляйте производительностью и чистотой файловых хранилищ</h1>
+      <p>
+        Измеряйте деградацию скорости I/O от фрагментации мелких файлов, находите дубликаты и неактивные данные,
+        рассчитывайте TCO и энергопотребление, автоматизируйте политики архивирования и резервного копирования.
+      </p>
+      <div class="hero-metrics">
+        <div class="hero-stat">
+          <div class="v">SHA-256</div>
+          <div class="l">Дедупликация и верификация бэкапов</div>
+        </div>
+        <div class="hero-stat">
+          <div class="v">I/O Bench</div>
+          <div class="l">Замер scan / copy / hash по медиане</div>
+        </div>
+        <div class="hero-stat">
+          <div class="v">TCO &amp; kWh</div>
+          <div class="l">Стоимость хранения и энергопрофиль</div>
+        </div>
+      </div>
     </div>
-    <button type="submit" class="btn" style="width:100%;">Войти</button>
-  </form>
-  <p class="muted" style="margin-top:14px;">
-    Нет аккаунта? <a href="/register">Зарегистрироваться</a>
-  </p>
-  <p class="muted" style="margin-top:8px;font-size:12px;">
-    Демо-доступ: <span class="mono">admin / admin123</span> (Администратор), <span class="mono">auditor / auditor123</span> (Аудитор).
-  </p>
+
+    <div style="font-size:12px;color:#64748b;">
+      FS Pulse v1.0 · Python 3.11 · FastAPI · SQLAlchemy · Redis/RQ
+    </div>
+  </section>
+
+  <section class="auth-form-side">
+    <div class="auth-card">
+      <h2 style="margin:0 0 6px;font-size:22px;">Вход в консоль</h2>
+      <p class="muted" style="margin:0 0 22px;">Введите учётные данные для доступа к телеметрии</p>
+
+      {% if error %}
+        <div class="alert alert-err">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/login">
+        <div class="form-row">
+          <label for="username">Имя пользователя</label>
+          <input type="text" id="username" name="username" placeholder="admin" required autofocus />
+        </div>
+        <div class="form-row">
+          <label for="password">Пароль</label>
+          <input type="password" id="password" name="password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn" style="width:100%;padding:10px;margin-top:6px;">Войти в систему</button>
+      </form>
+
+      <div style="margin-top:18px;text-align:center;" class="muted">
+        Нет аккаунта? <a href="/register" style="color:var(--primary);font-weight:600;">Регистрация</a>
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-muted);text-align:center;">
+        Демо-профили: <span class="mono">admin / admin123</span> · <span class="mono">auditor / auditor123</span>
+      </div>
+    </div>
+  </section>
 </div>
 {% endblock %}

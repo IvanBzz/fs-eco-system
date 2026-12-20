@@ -1,99 +1,136 @@
 {% extends "base.html" %}
-{% block title %}Бенчмарк ФС — FS Ecology System{% endblock %}
-{% block content %}
-<h2>Генератор тестовых наборов и бенчмарк операций ФС</h2>
-<p class="muted">Режим очереди задач: <span class="badge badge-ok">{{ queue_mode }}</span></p>
+{% block title %}I/O Бенчмарк — FS Pulse{% endblock %}
+{% block page_title %}Стенд нагрузочного тестирования файловой системы{% endblock %}
+{% block topbar_actions %}
+  <span class="badge badge-ok">Очередь: {{ queue_mode }}</span>
+{% endblock %}
 
+{% block content %}
 {% if user.role == 'admin' %}
 <div class="grid-2">
   <div class="card">
-    <h3>1. Сгенерировать тестовый набор</h3>
+    <div class="card-header">
+      <div>
+        <h3>1. Генератор синтетических наборов</h3>
+        <div class="card-sub">Создание контролируемого дерева каталогов заданного объёма и гранулярности</div>
+      </div>
+    </div>
     <form method="post" action="/benchmarks/datasets/generate">
-      <div class="form-row"><label>Название набора</label><input type="text" name="name" value="set_1k" required /></div>
-      <div class="form-row"><label>Суммарный объём (МБ)</label><input type="number" step="0.5" name="total_size_mb" value="20" required /></div>
-      <div class="form-row"><label>Количество файлов</label><input type="number" name="file_count" value="1000" required /></div>
-      <div class="form-row"><label>Глубина каталогов (1–5)</label><input type="number" name="depth" value="2" min="1" max="5" /></div>
+      <div class="form-row"><label>Название набора</label><input type="text" name="name" value="bench_1k" required /></div>
+      <div class="grid-3" style="margin-bottom:0;gap:10px;">
+        <div class="form-row"><label>Объём (МБ)</label><input type="number" step="0.5" name="total_size_mb" value="32" required /></div>
+        <div class="form-row"><label>Файлов (шт.)</label><input type="number" name="file_count" value="1000" required /></div>
+        <div class="form-row"><label>Глубина</label><input type="number" name="depth" value="2" min="1" max="5" /></div>
+      </div>
       <button type="submit" class="btn">Сгенерировать набор</button>
     </form>
   </div>
 
   <div class="card">
-    <h3>2. Запустить бенчмарк</h3>
+    <div class="card-header">
+      <div>
+        <h3>2. Запуск серии замеров I/O</h3>
+        <div class="card-sub">Выполняется N повторов с расчётом медианы и коэффициента замедления</div>
+      </div>
+    </div>
     <form method="post" action="/benchmarks/run">
       <div class="form-row">
         <label>Тестовый набор</label>
         <select name="dataset_id" required>
           {% for d in datasets %}
-          <option value="{{ d.id }}">{{ d.name }} ({{ d.object_count }} ф., {{ (d.total_size / (1024*1024)) | round(1) }} МБ)</option>
+          <option value="{{ d.id }}">{{ d.name }} ({{ "{:,}".format(d.object_count).replace(",", " ") }} ф., {{ (d.total_size / (1024*1024)) | round(1) }} МБ)</option>
           {% endfor %}
         </select>
       </div>
-      <div class="form-row">
-        <label>Операция</label>
-        <select name="operation">
-          <option value="scan">Обход метаданных (os.scandir)</option>
-          <option value="copy">Копирование дерева (shutil.copy2)</option>
-          <option value="hash">Хеширование файлов (SHA-256)</option>
-        </select>
+      <div class="grid-3" style="margin-bottom:0;gap:10px;">
+        <div class="form-row">
+          <label>Операция</label>
+          <select name="operation">
+            <option value="scan">Обход (os.scandir)</option>
+            <option value="copy">Копирование (copy2)</option>
+            <option value="hash">Хеширование (SHA-256)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Носитель</label><input type="text" name="device" value="SSD (NTFS)" /></div>
+        <div class="form-row"><label>Повторов</label><input type="number" name="repeats" value="3" min="1" max="10" /></div>
       </div>
-      <div class="form-row"><label>Носитель</label><input type="text" name="device" value="SSD" /></div>
-      <div class="form-row"><label>Количество повторов (берётся медиана)</label><input type="number" name="repeats" value="3" min="1" max="10" /></div>
-      <div class="form-row">
-        <label><input type="checkbox" name="sync_mode" checked /> Выполнить синхронно (сразу показать результат)</label>
+      <div class="form-row" style="margin-top:4px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" name="sync_mode" value="on" checked /> Выполнить синхронно (сразу показать результат)
+        </label>
       </div>
-      <button type="submit" class="btn btn-accent">Запустить замер</button>
+      <button type="submit" class="btn btn-accent">Запустить бенчмарк</button>
     </form>
   </div>
 </div>
 {% endif %}
 
 <div class="card">
-  <h3>Сводная таблица: зависимость скорости от числа объектов и коэффициент замедления k</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Набор</th><th>Файлов</th><th>Объём, МБ</th><th>Об./ГБ</th><th>Носитель</th><th>Операция</th>
-        <th>Медиана, с</th><th>Скорость, МБ/с</th><th>Об./с</th><th>Замедление k</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in summary %}
-      <tr>
-        <td><strong>{{ r.dataset_name }}</strong></td>
-        <td>{{ r.object_count }}</td>
-        <td>{{ r.total_size_mb }}</td>
-        <td>{{ r.objects_per_gb }}</td>
-        <td>{{ r.device }}</td>
-        <td><span class="badge badge-admin">{{ r.operation }}</span></td>
-        <td>{{ r.median_duration_s }}</td>
-        <td><strong>{{ r.median_throughput_mb_s }}</strong></td>
-        <td>{{ r.median_objects_per_s }}</td>
-        <td><strong>{{ r.slowdown_k }}×</strong></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="10" class="muted">Нет завершённых замеров. Сгенерируйте наборы и запустите бенчмарк.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-header">
+    <div>
+      <h3>Сводная таблица замеров и деградации скорости</h3>
+      <div class="card-sub">Группировка по операции, носителю и объёму набора; базовый коэффициент k = 1.00×</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Набор</th><th>Файлов</th><th>Объём, МБ</th><th>Плотность (об./ГБ)</th><th>Носитель</th><th>Операция</th>
+          <th>Медиана, с</th><th>Скорость, МБ/с</th><th>Об./с</th><th>Замедление k</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in summary %}
+        <tr>
+          <td><strong>{{ r.dataset_name }}</strong></td>
+          <td class="mono">{{ "{:,}".format(r.object_count).replace(",", " ") }}</td>
+          <td>{{ r.total_size_mb }}</td>
+          <td class="mono">{{ "{:,.0f}".format(r.objects_per_gb).replace(",", " ") }}</td>
+          <td>{{ r.device }}</td>
+          <td><span class="badge badge-admin">{{ r.operation }}</span></td>
+          <td class="mono">{{ r.median_duration_s }}</td>
+          <td><strong>{{ r.median_throughput_mb_s }}</strong></td>
+          <td class="mono">{{ r.median_objects_per_s }}</td>
+          <td>
+            <span class="badge {% if r.slowdown_k >= 4 %}badge-bad{% elif r.slowdown_k >= 2 %}badge-warn{% else %}badge-ok{% endif %}">
+              {{ r.slowdown_k }}×
+            </span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="muted">Нет завершённых замеров. Сгенерируйте наборы и запустите бенчмарк выше.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <div class="card">
-  <h3>Справочные данные монографии В.Г. Абашина (табл. 2.3.1–2.3.2, с. 29–30)</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Набор</th><th>Объём, ГБ</th><th>Объектов ФС</th><th>Об./ГБ</th>
-        <th>Noname SSD, ГБ/с</th><th>Noname flash, ГБ/с</th><th>High speed flash, ГБ/с</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for ref in abashin_ref %}
-      <tr>
-        <td>{{ ref.label }}</td><td>{{ ref.size_gb }}</td><td>{{ ref.objects }}</td><td>{{ ref.objects_per_gb }}</td>
-        <td>{{ ref.ssd_gb_s }}</td><td>{{ ref.noname_flash_gb_s }}</td><td>{{ ref.high_speed_flash_gb_s }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-header">
+    <div>
+      <h3>Отраслевой референс для сопоставления</h3>
+      <div class="card-sub">Контрольные замеры копирования наборов с разным числом объектов (В.Г. Абашин, 2025, табл. 2.3.1–2.3.2)</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Референсный набор</th><th>Объём, ГБ</th><th>Объектов ФС</th><th>Об./ГБ</th>
+          <th>Noname SSD, ГБ/с</th><th>Noname flash, ГБ/с</th><th>High speed flash, ГБ/с</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ref in abashin_ref %}
+        <tr>
+          <td>{{ ref.label }}</td><td>{{ ref.size_gb }}</td><td class="mono">{{ "{:,}".format(ref.objects).replace(",", " ") }}</td>
+          <td class="mono">{{ ref.objects_per_gb }}</td>
+          <td><strong>{{ ref.ssd_gb_s }}</strong></td><td>{{ ref.noname_flash_gb_s }}</td><td><strong>{{ ref.high_speed_flash_gb_s }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}
