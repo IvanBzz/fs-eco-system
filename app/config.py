@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -12,13 +13,40 @@ for _d in (DATA_DIR, BACKUPS_DIR, DATASETS_DIR, ARCHIVE_DIR):
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'fs_eco.db').as_posix()}")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-SECRET_KEY = os.getenv("SECRET_KEY", "fs-eco-secret-key-id23-2-bezuglov-2026")
+DEMO_MODE = os.getenv("FS_ECO_DEMO_MODE", "true").lower() in ("1", "true", "yes")
+
+
+def _load_or_create_secret() -> str:
+    env_key = os.getenv("SECRET_KEY")
+    if env_key:
+        return env_key
+    key_file = DATA_DIR / ".secret_key"
+    if key_file.exists():
+        return key_file.read_text(encoding="utf-8").strip()
+    generated = secrets.token_hex(32)
+    key_file.write_text(generated, encoding="utf-8")
+    return generated
+
+
+SECRET_KEY = _load_or_create_secret()
 SESSION_COOKIE_NAME = "fs_eco_session"
 
+# Опциональный белый список корневых каталогов для подключения источников (через ';')
+_raw_allowed = os.getenv("FS_ECO_ALLOWED_ROOTS", "").strip()
+ALLOWED_SOURCE_ROOTS: list[Path] = [
+    Path(p.strip()).resolve() for p in _raw_allowed.split(";") if p.strip()
+]
+
+
+def is_path_allowed(target: Path) -> bool:
+    """Проверяет, что путь не выходит за пределы ALLOWED_SOURCE_ROOTS (если заданы)."""
+    if not ALLOWED_SOURCE_ROOTS:
+        return True
+    resolved = target.resolve()
+    return any(resolved == root or resolved.is_relative_to(root) for root in ALLOWED_SOURCE_ROOTS)
+
+
 # Удельные показатели стоимости и энергопотребления по умолчанию
-# Источники обосновываются в ПЗ (средняя стоимость СХД/SSD и потребление дата-центра/накопителя):
-# - 24 руб./ГБ/год (согласуется с расчётом В.Г. Абашина ~4 руб./ГБ/год для съёмного HDD и 15–30 руб./ГБ/год для корпоративного/облачного хранения)
-# - 0.12 кВт*ч/ГБ/год (удельное энергопотребление активного хранения с учётом PUE=1.4 и репликации)
 DEFAULT_COST_PER_GB_YEAR_RUB = float(os.getenv("DEFAULT_COST_PER_GB_YEAR_RUB", "24.0"))
 DEFAULT_ENERGY_KWH_PER_GB_YEAR = float(os.getenv("DEFAULT_ENERGY_KWH_PER_GB_YEAR", "0.12"))
 DEFAULT_DARK_DAYS = int(os.getenv("DEFAULT_DARK_DAYS", "180"))

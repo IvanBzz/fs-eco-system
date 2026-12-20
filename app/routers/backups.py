@@ -66,7 +66,8 @@ def backup_verify_route(
     b = db.query(Backup).filter(Backup.id == backup_id).first()
     if not b:
         return RedirectResponse(url="/backups?err=Копия+не+найдена", status_code=303)
-    ok = verify_backup(db, b, user_id=user.id)
+    # Аудитор может проверить целостность без модификации БД
+    ok = verify_backup(db, b, user_id=user.id, persist=(user.role == "admin"))
     if ok:
         return RedirectResponse(url=f"/backups?msg=Копия+#{b.id}:+SHA-256+подтверждён", status_code=303)
     return RedirectResponse(url=f"/backups?err=Копия+#{b.id}:+целостность+нарушена!", status_code=303)

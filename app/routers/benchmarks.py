@@ -1,5 +1,7 @@
 """Роутер генерации тестовых наборов и проведения бенчмарков операций ФС."""
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
@@ -79,7 +81,7 @@ def benchmark_run_route(
     operation: str = Form("scan"),
     device: str = Form("SSD"),
     repeats: int = Form(3),
-    sync_mode: str = Form("on"),
+    sync_mode: Optional[str] = Form(None),
     user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):

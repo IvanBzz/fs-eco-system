@@ -75,7 +75,7 @@ new Chart(document.getElementById('ecoChart'), {
   options: { responsive: true, scales: { y: { min: 0, max: 100 } } }
 });
 
-const extLabels = [{% for ext, sz in top_exts %}"{{ ext }}",{% endfor %}];
+const extLabels = {{ top_exts | map(attribute=0) | list | tojson }};
 const extVals = [{% for ext, sz in top_exts %}{{ (sz / (1024*1024)) | round(2) }},{% endfor %}];
 new Chart(document.getElementById('extChart'), {
   type: 'bar',

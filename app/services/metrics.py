@@ -87,9 +87,9 @@ def calculate_source_metrics(
     toxicity = max(0.0, min(1.0, toxicity))
     eco_index = round((1.0 - toxicity) * 100.0, 2)
 
-    # Расчёт стоимости хранения и энергопотребления (кВт*ч/год)
+    # Расчёт стоимости хранения и энергопотребления (кВт*ч/год) без двойного учёта дубликатов и «тёмных данных»
     actual_gb = total_bytes / (1024 ** 3)
-    excess_gb = min(actual_gb, (red["dup_excess_bytes"] + red["dark_bytes"]) / (1024 ** 3))
+    excess_gb = min(actual_gb, red["reclaimable_total_bytes"] / (1024 ** 3))
     cost_rub = round(actual_gb * cost_per_gb_year, 2)
     energy_kwh = round(actual_gb * energy_kwh_per_gb_year, 4)
     excess_cost = round(excess_gb * cost_per_gb_year, 2)

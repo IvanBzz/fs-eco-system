@@ -18,10 +18,10 @@ router = APIRouter(prefix="/objects", tags=["objects"])
 @router.get("", response_class=HTMLResponse)
 def objects_list(
     request: Request,
-    source_id: Optional[int] = None,
+    source_id: str = "",
     q: str = "",
     obj_type: str = "",
-    min_size: Optional[int] = None,
+    min_size: str = "",
     sort_by: str = "name",
     order: str = "asc",
     page: int = 1,
@@ -29,9 +29,12 @@ def objects_list(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    parsed_source_id = int(source_id) if source_id.strip().isdigit() else None
+    parsed_min_size = int(min_size) if min_size.strip().isdigit() else None
+
     query = db.query(FSObject)
-    if source_id:
-        query = query.filter(FSObject.source_id == source_id)
+    if parsed_source_id is not None:
+        query = query.filter(FSObject.source_id == parsed_source_id)
     if q.strip():
         like_pat = f"%{q.strip()}%"
         query = query.filter(
@@ -42,8 +45,8 @@ def objects_list(
         )
     if obj_type in ("file", "dir"):
         query = query.filter(FSObject.type == obj_type)
-    if min_size is not None and min_size > 0:
-        query = query.filter(FSObject.size >= min_size)
+    if parsed_min_size is not None and parsed_min_size > 0:
+        query = query.filter(FSObject.size >= parsed_min_size)
 
     sort_col_map = {
         "name": FSObject.name,
@@ -71,10 +74,10 @@ def objects_list(
             "total": total,
             "page": page,
             "total_pages": max(1, (total + per_page - 1) // per_page),
-            "source_id": source_id,
+            "source_id": parsed_source_id,
             "q": q,
             "obj_type": obj_type,
-            "min_size": min_size or "",
+            "min_size": parsed_min_size if parsed_min_size is not None else "",
             "sort_by": sort_by,
             "order": order,
             "msg": msg,

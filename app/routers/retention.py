@@ -76,7 +76,7 @@ def retention_add(
 @router.post("/{rule_id}/apply")
 def retention_apply(
     rule_id: int,
-    source_id: Optional[int] = Form(None),
+    source_id: str = Form(""),
     confirm: str = Form(""),
     user: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -84,16 +84,18 @@ def retention_apply(
     rule = db.query(RetentionRule).filter(RetentionRule.id == rule_id).first()
     if not rule:
         return RedirectResponse(url="/retention?err=Правило+не+найдено", status_code=303)
+    parsed_source_id = int(source_id) if source_id.strip().isdigit() else None
     try:
         res = apply_retention_rule(
             db,
             rule,
-            source_id=source_id,
+            source_id=parsed_source_id,
             confirmed=(confirm == "yes"),
             user_id=user.id,
         )
+        qs = f"?source_id={parsed_source_id}&" if parsed_source_id else "?"
         return RedirectResponse(
-            url=f"/retention?msg=Обработано+файлов:+{res['processed']}",
+            url=f"/retention{qs}msg=Обработано:+{res['processed']},+ошибок:+{res['failed']}",
             status_code=303,
         )
     except Exception as exc:

@@ -51,7 +51,7 @@
   <div class="kpi">
     <div class="label">Стоимость и энергопотребление</div>
     <div class="value">{{ latest_metric.cost_rub_year }} ₽/год</div>
-    <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч/год (избыт.: {{ latest_metric.excess_cost_rub_year }} ₽)</div>
+    <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч/год (избыт.: {{ latest_metric.excess_cost_rub_year }} ₽ / {{ latest_metric.excess_energy_kwh_year }} кВт·ч)</div>
   </div>
 </div>
 
@@ -103,5 +103,23 @@
     </table>
   </div>
 </div>
+{% if redundancy.version_groups %}
+<div class="card">
+  <h3>Версии одного объекта ({{ redundancy.version_groups | length }} групп)</h3>
+  <table>
+    <thead><tr><th>Базовое имя</th><th>Версий</th><th>Высвободить, Б</th><th>Файлы</th></tr></thead>
+    <tbody>
+      {% for vg in redundancy.version_groups[:15] %}
+      <tr>
+        <td><strong>{{ vg.base_name }}</strong></td>
+        <td>{{ vg.count }}</td>
+        <td>{{ vg.reclaimable_bytes }}</td>
+        <td class="mono">{{ vg.files | map(attribute='name') | join(', ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}

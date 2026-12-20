@@ -166,15 +166,17 @@ def _op_hash(root: Path) -> tuple[int, int]:
     return count, total_bytes
 
 
-def _op_copy(root: Path, temp_parent: Optional[Path] = None) -> tuple[int, int]:
-    """Копирование всего дерева каталогов во временный каталог на том же носителе."""
+def _op_copy_timed(root: Path, temp_parent: Optional[Path] = None) -> tuple[float, int, int]:
+    """Измеряет чистое время копирования дерева каталогов без учёта mkdtemp и последующей очистки."""
     parent = temp_parent or root.parent
     tmp_dir = Path(tempfile.mkdtemp(prefix="fseco_copy_", dir=str(parent)))
     dst = tmp_dir / "copy_target"
     try:
+        t0 = time.perf_counter()
         shutil.copytree(root, dst, copy_function=shutil.copy2)
+        dt = max(time.perf_counter() - t0, 1e-6)
         count, total_bytes = _op_scan(dst)
-        return count, total_bytes
+        return dt, count, total_bytes
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -204,19 +206,20 @@ def execute_benchmark_run(run_id: int) -> None:
         obj_rates: list[float] = []
 
         for rep in range(1, run.repeats + 1):
-            t0 = time.perf_counter()
-            if run.operation == "scan":
-                cnt, sz = _op_scan(root)
-            elif run.operation == "hash":
-                cnt, sz = _op_hash(root)
-            elif run.operation == "copy":
-                cnt, sz = _op_copy(root)
+            if run.operation == "copy":
+                dt, cnt, sz = _op_copy_timed(root)
             else:
-                raise ValueError(f"Неизвестная операция: {run.operation}")
-            dt = max(time.perf_counter() - t0, 1e-6)
+                t0 = time.perf_counter()
+                if run.operation == "scan":
+                    cnt, sz = _op_scan(root)
+                elif run.operation == "hash":
+                    cnt, sz = _op_hash(root)
+                else:
+                    raise ValueError(f"Неизвестная операция: {run.operation}")
+                dt = max(time.perf_counter() - t0, 1e-6)
 
             size_mb = (sz or ds.total_size) / (1024 * 1024)
-            obj_cnt = cnt or ds.object_count
+            obj_cnt = ds.object_count or cnt
             tp_mb_s = size_mb / dt
             ops = obj_cnt / dt
 
@@ -250,6 +253,7 @@ def execute_benchmark_run(run_id: int) -> None:
             f"Бенчмарк {run.operation} ({ds.name}): медиана {run.median_duration_s} с, {run.median_throughput_mb_s} МБ/с",
         )
     except Exception as exc:
+        db.rollback()
         run = db.query(BenchmarkRun).filter(BenchmarkRun.id == run_id).first()
         if run:
             run.status = "failed"
@@ -310,16 +314,17 @@ def compute_slowdown_table(db: Session) -> list[dict]:
             latest[key] = r
 
     datasets_map = {d.id: d for d in db.query(Dataset).all()}
-    # Группируем по (operation, device) для расчёта базового прогона (min object_count)
-    grouped: dict[tuple[str, str], list[tuple[Dataset, BenchmarkRun]]] = {}
+    # Группируем по (operation, device, округлённый объём МБ), чтобы не смешивать серии разного объёма
+    grouped: dict[tuple[str, str, int], list[tuple[Dataset, BenchmarkRun]]] = {}
     for (ds_id, op, dev), run in latest.items():
         ds = datasets_map.get(ds_id)
         if not ds:
             continue
-        grouped.setdefault((op, dev), []).append((ds, run))
+        size_bucket = round(ds.total_size / (1024 * 1024))
+        grouped.setdefault((op, dev, size_bucket), []).append((ds, run))
 
     rows: list[dict] = []
-    for (op, dev), items in grouped.items():
+    for (op, dev, _bucket), items in grouped.items():
         items.sort(key=lambda pair: pair[0].object_count)
         base_ds, base_run = items[0]
         base_tp = base_run.median_throughput_mb_s or 1e-6

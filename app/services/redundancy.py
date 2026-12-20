@@ -46,7 +46,8 @@ def analyze_redundancy(db: Session, source_id: int, dark_days: int = DEFAULT_DAR
     dup_excess_count = 0
     for sha, grp in by_hash.items():
         if len(grp) > 1:
-            grp_sorted = sorted(grp, key=lambda x: (x.modified_at or datetime.min))
+            # Оставляем самую свежую копию как эталон, более старые считаем избыточными
+            grp_sorted = sorted(grp, key=lambda x: (x.modified_at or datetime.min), reverse=True)
             reclaimable = sum(x.size for x in grp_sorted[1:])
             dup_excess_bytes += reclaimable
             dup_excess_count += len(grp_sorted) - 1
@@ -84,11 +85,12 @@ def analyze_redundancy(db: Session, source_id: int, dark_days: int = DEFAULT_DAR
     version_groups.sort(key=lambda g: g["reclaimable_bytes"], reverse=True)
 
     # 3. «Тёмные данные» (без обращений дольше dark_days)
-    cutoff = datetime.utcnow() - timedelta(days=max(1, dark_days))
+    now = datetime.now()
+    cutoff = now - timedelta(days=max(1, dark_days))
     dark_files = []
     dark_bytes = 0
+    dark_ids: set[int] = set()
     ages_days = []
-    now = datetime.utcnow()
     for f in files:
         ref_dt = f.accessed_at or f.modified_at or f.created_at
         if ref_dt:
@@ -97,9 +99,18 @@ def analyze_redundancy(db: Session, source_id: int, dark_days: int = DEFAULT_DAR
             if ref_dt < cutoff:
                 dark_files.append(f)
                 dark_bytes += f.size
+                dark_ids.add(f.id)
 
     avg_age_days = round(sum(ages_days) / len(ages_days), 1) if ages_days else 0.0
     max_age_days = round(max(ages_days), 1) if ages_days else 0.0
+
+    # Исключаем двойной учёт файлов, являющихся одновременно и дубликатами, и «тёмными данными»
+    dup_excess_ids: set[int] = set()
+    for g in duplicate_groups:
+        for extra_file in g["files"][1:]:
+            dup_excess_ids.add(extra_file.id)
+    union_excess_ids = dup_excess_ids | dark_ids
+    reclaimable_total_bytes = sum(f.size for f in files if f.id in union_excess_ids)
 
     # 4. Проблемы качества метаданных (пустые файлы 0 Б, без хеша, без владельца или даты)
     quality_issues = [
@@ -124,5 +135,5 @@ def analyze_redundancy(db: Session, source_id: int, dark_days: int = DEFAULT_DAR
         "max_age_days": max_age_days,
         "quality_issues_count": len(quality_issues),
         "quality_issues_share": round(len(quality_issues) / total_files, 4) if total_files > 0 else 0.0,
-        "reclaimable_total_bytes": dup_excess_bytes + dark_bytes,
+        "reclaimable_total_bytes": reclaimable_total_bytes,
     }

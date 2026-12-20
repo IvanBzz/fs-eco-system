@@ -90,7 +90,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
             "user": None,
             "code": 500,
             "title": "Внутренняя ошибка приложения",
-            "detail": str(exc),
+            "detail": "Во время обработки запроса возникла непредвиденная ошибка.",
             "hint": "Приложение перехватило исключение и продолжает работу. Проверьте параметры ввода и повторите операцию.",
         },
         status_code=500,

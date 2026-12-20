@@ -3,6 +3,19 @@
 {% block content %}
 <h2>Управление жизненным циклом данных (Retention)</h2>
 
+<div class="card">
+  <form method="get" action="/retention" class="inline">
+    <label><strong>Фильтр по источнику:</strong></label>
+    <select name="source_id" onchange="this.form.submit()">
+      <option value="">Все источники</option>
+      {% for s in sources %}
+      <option value="{{ s.id }}" {% if source_id == s.id %}selected{% endif %}>{{ s.label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Применить фильтр</button>
+  </form>
+</div>
+
 {% if user.role == 'admin' %}
 <div class="card">
   <h3>Создать правило хранения</h3>
@@ -38,6 +51,7 @@
         {% if user.role == 'admin' %}
         <td>
           <form method="post" action="/retention/{{ r.id }}/apply" class="inline" onsubmit="return confirm('Применить правило к выбранным файлам?');">
+            <input type="hidden" name="source_id" value="{{ source_id or '' }}" />
             <input type="hidden" name="confirm" value="yes" />
             <button type="submit" class="btn {% if r.action == 'delete' %}btn-danger{% else %}btn-accent{% endif %} btn-sm">Применить</button>
           </form>

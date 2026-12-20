@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import is_path_allowed
 from app.database import get_db
 from app.models import FSObject, Source, User
 from app.security import get_current_user, require_admin
@@ -54,6 +55,11 @@ def source_add(
     if not p.exists() or not p.is_dir():
         return RedirectResponse(
             url=f"/sources?err=Каталог+не+найден:+{clean_path}",
+            status_code=303,
+        )
+    if not is_path_allowed(p):
+        return RedirectResponse(
+            url="/sources?err=Доступ+к+указанному+каталогу+запрещён+политикой+безопасности",
             status_code=303,
         )
     src = Source(
