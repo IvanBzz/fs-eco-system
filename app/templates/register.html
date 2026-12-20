@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Регистрация — FS Monitor{% endblock %}
+{% block title %}Регистрация — FS Lab{% endblock %}
 {% block shell %}
-<div class="auth-center">
-  <div class="auth-card">
+<div class="auth-center" style="background-color:var(--bg);background-image:radial-gradient(var(--border-strong) 1px, transparent 1px);background-size:24px 24px;">
+  <div class="auth-card" style="box-shadow:0 4px 20px rgba(15,23,42,0.06);">
     <div class="auth-brand">
       <div class="brand-mark">FS</div>
       <div>
-        <div class="brand-title">FS Monitor</div>
+        <div class="brand-title">FS Lab <span style="font-size:11px;font-weight:500;color:var(--text-muted);margin-left:4px;">v2.0</span></div>
         <div class="brand-sub">Анализ и бенчмарк файловых систем</div>
       </div>
     </div>
@@ -31,7 +31,7 @@
         <label for="password_confirm">Повтор пароля</label>
         <input type="password" id="password_confirm" name="password_confirm" minlength="6" required />
       </div>
-      <button type="submit" class="btn" style="width:100%;margin-top:4px;">Создать аккаунт</button>
+      <button type="submit" class="btn" style="width:100%;margin-top:4px;background:#2563eb;color:#fff;">Создать аккаунт</button>
     </form>
 
     <div style="margin-top:16px;text-align:center;" class="muted">

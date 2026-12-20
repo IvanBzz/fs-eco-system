@@ -1,4 +1,4 @@
-/* FS Lab — интерактивное SPA (Treemap Canvas, Live Benchmark Lab, Cleanup, Snapshots) */
+/* FS Lab v2.0 — Nordic Instrument SPA (Treemap Canvas, Live Benchmark Lab, Cleanup, Snapshots) */
 
 const state = {
   view: 'explorer',
@@ -33,6 +33,10 @@ function fmtNum(n) {
   return (n ?? 0).toLocaleString('ru-RU');
 }
 
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
 function toast(msg) {
   const stack = document.getElementById('toastStack');
   const el = document.createElement('div');
@@ -41,6 +45,10 @@ function toast(msg) {
   stack.appendChild(el);
   setTimeout(() => el.remove(), 3400);
 }
+
+window.copyText = function(val) {
+  navigator.clipboard?.writeText(val).then(() => toast(`Скопировано: ${val}`)).catch(() => {});
+};
 
 async function api(url, opts = {}) {
   const res = await fetch(url, {
@@ -90,7 +98,6 @@ document.querySelectorAll('#mainNav .seg-btn').forEach(btn => {
   });
 });
 
-// --- Global Source Selector ---
 document.getElementById('globalSourceSelect').addEventListener('change', e => {
   state.sourceId = e.target.value ? Number(e.target.value) : null;
   state.treemapPrefix = '';
@@ -108,6 +115,24 @@ async function refreshActiveView() {
   } else if (state.view === 'snapshots') {
     await loadSnapshots();
   }
+}
+
+function updateHealthRing(score, tox) {
+  const circle = document.getElementById('healthRingCircle');
+  const valEl = document.getElementById('inspIndex');
+  const subEl = document.getElementById('inspToxSub');
+  const circ = 150.8;
+  if (score === null || score === undefined) {
+    valEl.textContent = '—';
+    subEl.textContent = 'Токсичность: нет замеров';
+    circle.style.strokeDashoffset = circ;
+    return;
+  }
+  const pct = Math.max(0, Math.min(100, Number(score)));
+  valEl.textContent = Math.round(pct);
+  subEl.textContent = `Токсичность T = ${tox}`;
+  circle.style.strokeDashoffset = circ * (1 - pct / 100);
+  circle.style.stroke = pct >= 75 ? 'var(--ok)' : pct >= 45 ? 'var(--warn)' : 'var(--err)';
 }
 
 // --- Overview Bootstrap ---
@@ -133,32 +158,31 @@ async function loadOverview() {
     sel.value = String(state.sourceId);
   }
 
-  // Inspector KPIs
   const k = data.kpis;
-  document.getElementById('inspIndex').textContent = k.index_value !== null ? `${k.index_value} / 100` : '—';
+  const activeSrc = data.sources.find(s => s.id === state.sourceId);
+  updateHealthRing(activeSrc?.index_value ?? k.index_value, activeSrc?.toxicity_value ?? k.toxicity_value);
   document.getElementById('inspObjects').textContent = fmtNum(k.objects_count);
   document.getElementById('inspSize').textContent = fmtBytes(k.total_size_bytes);
   document.getElementById('inspRuns').textContent = fmtNum(k.runs_count);
+  document.getElementById('inspBackups').textContent = fmtNum(k.backups_count);
   document.getElementById('queueModeBadge').textContent = `queue: ${data.queue_mode}`;
 
-  // Sources mini list
   const mini = document.getElementById('sourcesMiniList');
   mini.innerHTML = data.sources.length
     ? data.sources.map(s => `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border:1px solid var(--border);border-radius:7px;cursor:pointer;${s.id === state.sourceId ? 'border-color:var(--accent);background:var(--accent-soft);' : ''}" onclick="selectSource(${s.id})">
-        <div style="min-width:0;">
-          <div style="font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.label)}</div>
-          <div class="mono muted" style="font-size:10.5px;">${fmtNum(s.objects_count)} об. · ${fmtBytes(s.total_size)}</div>
+      <div class="source-card ${s.id === state.sourceId ? 'selected' : ''}" onclick="selectSource(${s.id})">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.label)}</strong>
+            <span class="pill" style="font-size:10px;padding:1px 5px;">${escapeHtml(s.device_type)}</span>
+          </div>
+          <div class="mono muted" style="font-size:10.5px;margin-top:2px;">${fmtNum(s.objects_count)} об. · ${fmtBytes(s.total_size)}</div>
         </div>
-        ${isAdmin() ? `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteSource(${s.id})">✕</button>` : ''}
+        ${isAdmin() ? `<button class="btn btn-danger btn-sm btn-del" onclick="event.stopPropagation();deleteSource(${s.id})" title="Удалить">✕</button>` : ''}
       </div>`).join('')
     : '<div class="muted">Подключите каталог, чтобы построить карту пространства.</div>';
 
   await refreshActiveView();
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
 window.selectSource = function(id) {
@@ -178,7 +202,7 @@ window.deleteSource = async function(id) {
   } catch (e) { toast(e.message); }
 };
 
-// --- Interactive Squarified Treemap (HTML5 Canvas) ---
+// --- Semantic Squarified Treemap (Canvas) ---
 async function loadTreemap() {
   const bc = document.getElementById('treemapBreadcrumbs');
   const meta = document.getElementById('treemapMeta');
@@ -194,13 +218,12 @@ async function loadTreemap() {
   state.treemapData = data;
   meta.textContent = `${fmtNum(data.total_files)} файлов · ${fmtBytes(data.total_size)}`;
 
-  // Breadcrumbs
   const parts = data.prefix ? data.prefix.split('/') : [];
   let html = `<button class="crumb-btn" onclick="drillTo('')">${escapeHtml(data.source.label)}</button>`;
   let acc = '';
   parts.forEach(pt => {
     acc = acc ? `${acc}/${pt}` : pt;
-    html += ` <span>/</span> <button class="crumb-btn" onclick="drillTo('${escapeHtml(acc)}')">${escapeHtml(pt)}</button>`;
+    html += ` <span class="muted">/</span> <button class="crumb-btn" onclick="drillTo('${escapeHtml(acc)}')">${escapeHtml(pt)}</button>`;
   });
   bc.innerHTML = html;
   drawTreemap();
@@ -224,14 +247,12 @@ function computeTreemapLayout(items, x, y, w, h) {
     const horiz = curW >= curH;
     const strip = [];
     let stripSum = 0;
-    const targetFrac = 0.28;
-
     while (idx < items.length) {
       const val = Math.max(1, items[idx].size);
       strip.push(items[idx]);
       stripSum += val;
       idx++;
-      if (stripSum / remaining >= targetFrac || strip.length >= 6) break;
+      if (stripSum / remaining >= 0.28 || strip.length >= 6) break;
     }
 
     const ratio = stripSum / remaining;
@@ -261,6 +282,22 @@ function computeTreemapLayout(items, x, y, w, h) {
   return rects;
 }
 
+function pickTileColors(item, idx, isDark) {
+  if (item.ext === 'other') {
+    return isDark ? ['#232730', '#1c1f26'] : ['#e2e8f0', '#cbd5e1'];
+  }
+  if (item.is_dir) {
+    const dirs = isDark
+      ? [['#1d3557', '#162844'], ['#1e3a4c', '#162b39'], ['#24304a', '#1b2439']]
+      : [['#dbeafe', '#bfdbfe'], ['#e0f2fe', '#bae6fd'], ['#e0e7ff', '#c7d2fe']];
+    return dirs[idx % dirs.length];
+  }
+  const files = isDark
+    ? [['#3b321c', '#2e2615'], ['#23392e', '#1a2c23'], ['#2c2e38', '#22242c']]
+    : [['#fef3c7', '#fde68a'], ['#dcfce7', '#bbf7d0'], ['#f1f5f9', '#e2e8f0']];
+  return files[idx % files.length];
+}
+
 function drawTreemap(hoverIndex = -1) {
   const canvas = document.getElementById('treemapCanvas');
   const dpr = window.devicePixelRatio || 1;
@@ -272,11 +309,11 @@ function drawTreemap(hoverIndex = -1) {
   ctx.scale(dpr, dpr);
 
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  ctx.fillStyle = isDark ? '#18181b' : '#f0f0f2';
+  ctx.fillStyle = isDark ? '#15181e' : '#ebedf0';
   ctx.fillRect(0, 0, rect.width, rect.height);
 
   if (!state.treemapData || !state.treemapData.items.length) {
-    ctx.fillStyle = isDark ? '#71717a' : '#86868b';
+    ctx.fillStyle = isDark ? '#64748b' : '#64748b';
     ctx.font = '13px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('Нет данных для отображения карты. Подключите и просканируйте каталог.', rect.width / 2, rect.height / 2);
@@ -284,26 +321,31 @@ function drawTreemap(hoverIndex = -1) {
     return;
   }
 
-  const paletteLight = ['#dbeafe', '#e0e7ff', '#dcfce7', '#fef3c7', '#f3e8ff', '#e2e8f0', '#cffafe'];
-  const paletteDark  = ['#1e3a5f', '#262b4d', '#193829', '#3d3017', '#322245', '#27272a', '#163842'];
-  const pal = isDark ? paletteDark : paletteLight;
-
-  const pad = 4;
+  const pad = 5;
   const rects = computeTreemapLayout(state.treemapData.items, pad, pad, rect.width - pad * 2, rect.height - pad * 2);
   state.treemapRects = rects;
 
   rects.forEach((r, i) => {
-    const gap = 2;
+    const gap = 2.5;
     const rx = r.x + gap, ry = r.y + gap, rw = Math.max(0, r.w - gap * 2), rh = Math.max(0, r.h - gap * 2);
     if (rw < 2 || rh < 2) return;
 
-    ctx.fillStyle = i === hoverIndex ? (isDark ? '#2563eb' : '#bfdbfe') : pal[i % pal.length];
+    const [cTop, cBot] = pickTileColors(r.item, i, isDark);
+    const grad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
+    grad.addColorStop(0, cTop);
+    grad.addColorStop(1, cBot);
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.roundRect(rx, ry, rw, rh, 4);
+    ctx.roundRect(rx, ry, rw, rh, 5);
     ctx.fill();
 
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)';
-    ctx.lineWidth = 1;
+    if (i === hoverIndex) {
+      ctx.strokeStyle = isDark ? '#3b82f6' : '#2563eb';
+      ctx.lineWidth = 2;
+    } else {
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.09)';
+      ctx.lineWidth = 1;
+    }
     ctx.stroke();
 
     if (rw > 68 && rh > 34) {
@@ -311,12 +353,12 @@ function drawTreemap(hoverIndex = -1) {
       ctx.beginPath();
       ctx.rect(rx + 6, ry + 4, rw - 12, rh - 8);
       ctx.clip();
-      ctx.fillStyle = i === hoverIndex && isDark ? '#ffffff' : (isDark ? '#f4f4f5' : '#1d1d1f');
+      ctx.fillStyle = isDark ? '#f1f5f9' : '#0f172a';
       ctx.font = '600 12px Inter, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText((r.item.is_dir ? '▸ ' : '') + r.item.name, rx + 8, ry + 18);
       if (rh > 48) {
-        ctx.fillStyle = i === hoverIndex && isDark ? '#dbeafe' : (isDark ? '#a1a1aa' : '#515154');
+        ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
         ctx.font = '11px JetBrains Mono, monospace';
         ctx.fillText(`${fmtBytes(r.item.size)} · ${r.item.files_count} ф.`, rx + 8, ry + 34);
       }
@@ -338,40 +380,28 @@ function drawTreemap(hoverIndex = -1) {
 
   canvas.addEventListener('mousemove', e => {
     const idx = findHit(e);
-    if (idx !== lastHover) {
-      lastHover = idx;
-      drawTreemap(idx);
-    }
+    if (idx !== lastHover) { lastHover = idx; drawTreemap(idx); }
     if (idx >= 0) {
       const it = state.treemapRects[idx].item;
       const pct = state.treemapData.total_size ? ((it.size / state.treemapData.total_size) * 100).toFixed(1) : '0.0';
-      tip.innerHTML = `<strong>${escapeHtml(it.name)}</strong><br/>Объём: ${fmtBytes(it.size)} (${pct}%)<br/>Файлов: ${fmtNum(it.files_count)}${it.is_dir ? '<br/><em>Кликните для перехода внутрь</em>' : ''}`;
+      tip.innerHTML = `<strong>${escapeHtml(it.name)}</strong><br/>Объём: <span class="mono">${fmtBytes(it.size)}</span> (${pct}%)<br/>Файлов: <span class="mono">${fmtNum(it.files_count)}</span>${it.is_dir ? '<br/><span style="color:#93c5fd;">Кликните для перехода внутрь</span>' : ''}`;
       tip.style.display = 'block';
       const rect = canvas.getBoundingClientRect();
-      tip.style.left = Math.min(rect.width - 240, Math.max(8, e.clientX - rect.left + 12)) + 'px';
-      tip.style.top = Math.min(rect.height - 90, Math.max(8, e.clientY - rect.top + 12)) + 'px';
+      tip.style.left = Math.min(rect.width - 250, Math.max(8, e.clientX - rect.left + 12)) + 'px';
+      tip.style.top = Math.min(rect.height - 95, Math.max(8, e.clientY - rect.top + 12)) + 'px';
     } else {
       tip.style.display = 'none';
     }
   });
 
-  canvas.addEventListener('mouseleave', () => {
-    lastHover = -1;
-    tip.style.display = 'none';
-    drawTreemap(-1);
-  });
-
+  canvas.addEventListener('mouseleave', () => { lastHover = -1; tip.style.display = 'none'; drawTreemap(-1); });
   canvas.addEventListener('click', e => {
     const idx = findHit(e);
-    if (idx >= 0) {
-      const it = state.treemapRects[idx].item;
-      if (it.is_dir && it.prefix) {
-        state.treemapPrefix = it.prefix;
-        loadTreemap();
-      }
+    if (idx >= 0 && state.treemapRects[idx].item.is_dir && state.treemapRects[idx].item.prefix) {
+      state.treemapPrefix = state.treemapRects[idx].item.prefix;
+      loadTreemap();
     }
   });
-
   window.addEventListener('resize', () => { if (state.view === 'explorer') drawTreemap(); });
 })();
 
@@ -381,12 +411,8 @@ async function loadObjects() {
   const t = document.getElementById('objTypeFilter').value;
   const params = new URLSearchParams({
     source_id: state.sourceId ? String(state.sourceId) : '',
-    q,
-    obj_type: t,
-    sort_by: state.objSort,
-    order: state.objOrder,
-    page: String(state.objPage),
-    per_page: '25',
+    q, obj_type: t, sort_by: state.objSort, order: state.objOrder,
+    page: String(state.objPage), per_page: '25',
   });
   const data = await api(`/api/objects?${params}`);
   document.getElementById('objTotalLabel').textContent = `${fmtNum(data.total)} объектов`;
@@ -394,8 +420,7 @@ async function loadObjects() {
   document.getElementById('btnPrevPage').disabled = data.page <= 1;
   document.getElementById('btnNextPage').disabled = data.page >= data.total_pages;
 
-  const tbody = document.getElementById('objectsTableBody');
-  tbody.innerHTML = data.items.length
+  document.getElementById('objectsTableBody').innerHTML = data.items.length
     ? data.items.map(o => `
       <tr>
         <td>
@@ -405,8 +430,8 @@ async function loadObjects() {
         <td><span class="pill">${o.type}</span></td>
         <td class="mono">${fmtBytes(o.size)}</td>
         <td>${escapeHtml(o.owner)}</td>
-        <td class="muted">${o.modified_at}</td>
-        <td class="mono">${o.sha256}</td>
+        <td class="muted mono">${o.modified_at}</td>
+        <td class="mono">${o.sha256 !== '—' ? `<span class="copy-hash" title="Кликните, чтобы скопировать" onclick="copyText('${o.sha256}')">${o.sha256.slice(0, 10)}</span>` : '—'}</td>
         ${isAdmin() ? `<td><button class="btn btn-danger btn-sm" onclick="deleteObj(${o.id})">Удалить</button></td>` : ''}
       </tr>`).join('')
     : `<tr><td colspan="7" class="muted">Объекты не найдены.</td></tr>`;
@@ -443,8 +468,7 @@ async function browseDir(path) {
     state.browseCurrent = data.current;
     state.browseParent = data.parent;
     document.getElementById('browsePathInput').value = data.current;
-    const list = document.getElementById('dirList');
-    list.innerHTML = data.dirs.length
+    document.getElementById('dirList').innerHTML = data.dirs.length
       ? data.dirs.map(d => `<div class="dir-item" onclick="browseDir('${escapeHtml(d.path.replace(/\\/g, '\\\\'))}')"><span>▸ ${escapeHtml(d.name)}</span><span class="muted">Открыть</span></div>`).join('')
       : '<div class="dir-item muted">Нет вложенных каталогов</div>';
   } catch (e) { toast(e.message); }
@@ -490,7 +514,9 @@ if (document.getElementById('btnOpenConnect')) {
 }
 
 // --- Benchmark Lab ---
-window.applyPreset = function(sizeMb, counts) {
+window.applyPreset = function(btnEl, sizeMb, counts) {
+  document.querySelectorAll('#presetGrid .preset-card').forEach(b => b.classList.remove('active'));
+  btnEl.classList.add('active');
   document.getElementById('benchSizeMb').value = sizeMb;
   document.getElementById('benchCounts').value = counts;
 };
@@ -507,8 +533,18 @@ document.querySelectorAll('#benchMetricSwitch .seg-btn').forEach(btn => {
 function renderBenchmarks() {
   if (!state.overview) return;
   const rows = state.overview.benchmarks;
-  const tbody = document.getElementById('benchTableBody');
-  tbody.innerHTML = rows.length
+
+  // Summary strip (copy operation)
+  const copyRows = rows.filter(r => r.operation === 'copy').sort((a, b) => a.object_count - b.object_count);
+  if (copyRows.length >= 2) {
+    const first = copyRows[0], last = copyRows[copyRows.length - 1];
+    const lossPct = ((1 - last.median_throughput_mb_s / first.median_throughput_mb_s) * 100).toFixed(1);
+    document.getElementById('bsBase').textContent = `${first.median_throughput_mb_s} МБ/с`;
+    document.getElementById('bsPeak').textContent = `${last.slowdown_k}×`;
+    document.getElementById('bsLoss').textContent = `-${lossPct}%`;
+  }
+
+  document.getElementById('benchTableBody').innerHTML = rows.length
     ? rows.map(r => `
       <tr>
         <td><strong>${escapeHtml(r.dataset_name)}</strong></td>
@@ -524,8 +560,7 @@ function renderBenchmarks() {
       </tr>`).join('')
     : '<tr><td colspan="10" class="muted">Нет замеров. Запустите серию эксперимента слева.</td></tr>';
 
-  const refBody = document.getElementById('refTableBody');
-  refBody.innerHTML = state.overview.abashin_reference.map(r => `
+  document.getElementById('refTableBody').innerHTML = state.overview.abashin_reference.map(r => `
     <tr>
       <td>${escapeHtml(r.label)}</td>
       <td class="mono">${r.size_gb}</td>
@@ -543,8 +578,8 @@ function renderLabChart() {
   if (!state.overview) return;
   const rows = state.overview.benchmarks;
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-  const tickColor = isDark ? '#a1a1aa' : '#515154';
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)';
+  const tickColor = isDark ? '#94a3b8' : '#475569';
 
   const labels = [...new Set(rows.map(r => r.object_count))].sort((a, b) => a - b);
   const metricField = {
@@ -553,7 +588,7 @@ function renderLabChart() {
     duration:   { key: 'median_duration_s', yTitle: 'Время, с', type: 'line', ops: ['scan', 'copy', 'hash'] },
   }[state.benchMetric];
 
-  const opColors = { scan: '#71717a', copy: isDark ? '#f4f4f5' : '#1d1d1f', hash: '#0066cc' };
+  const opColors = { scan: '#64748b', copy: isDark ? '#f1f5f9' : '#0f172a', hash: '#2563eb' };
   const opNames  = { scan: 'Обход (scan)', copy: 'Копирование (copy)', hash: 'Хеширование (hash)' };
 
   const datasets = metricField.ops.map(op => ({
@@ -594,9 +629,13 @@ if (document.getElementById('btnStartSuite')) {
     const btn = document.getElementById('btnStartSuite');
     const term = document.getElementById('benchTerminal');
     const fill = document.getElementById('benchProgressFill');
+    const dot = document.getElementById('termDot');
+    const stLbl = document.getElementById('termStatus');
 
     try {
       btn.disabled = true;
+      dot.classList.add('running');
+      stLbl.textContent = 'running...';
       fill.style.width = '4%';
       const { job_id } = await api('/api/benchmarks/suite', {
         method: 'POST',
@@ -612,16 +651,22 @@ if (document.getElementById('btnStartSuite')) {
           if (job.status === 'completed' || job.status === 'failed') {
             clearInterval(poll);
             btn.disabled = false;
+            dot.classList.remove('running');
+            stLbl.textContent = job.status;
             toast(job.status === 'completed' ? 'Серия бенчмарков завершена' : 'Ошибка бенчмарка');
             await loadOverview();
           }
         } catch {
           clearInterval(poll);
           btn.disabled = false;
+          dot.classList.remove('running');
+          stLbl.textContent = 'error';
         }
       }, 900);
     } catch (e) {
       btn.disabled = false;
+      dot.classList.remove('running');
+      stLbl.textContent = 'ready';
       toast(e.message);
     }
   });
@@ -650,8 +695,14 @@ async function loadHealth() {
   document.getElementById('hlCost').textContent = m ? `${m.cost_rub_year} ₽` : '—';
   document.getElementById('hlEnergy').textContent = m ? `${m.energy_kwh_year} кВт·ч` : '—';
   document.getElementById('hlExcessLine').textContent = m
-    ? `Избыточные затраты (дубликаты + «тёмные»): ${m.excess_cost_rub_year} ₽/год · ${m.excess_energy_kwh_year} кВт·ч/год`
+    ? `Избыточные затраты: ${m.excess_cost_rub_year} ₽/год · ${m.excess_energy_kwh_year} кВт·ч/год`
     : 'Нажмите «Пересчитать аудит» для расчёта метрик.';
+
+  // Счётчики на вкладках
+  document.getElementById('tabDups').textContent = `Дубликаты (${an.redundancy.duplicate_groups.length})`;
+  document.getElementById('tabVersions').textContent = `Версии (${an.redundancy.version_groups.length})`;
+  document.getElementById('tabDark').textContent = `Неактивные (${an.redundancy.dark_count})`;
+  document.getElementById('tabRetention').textContent = `Retention (${ret.rules.length})`;
 
   renderHealthTab();
 }
@@ -693,7 +744,7 @@ function renderHealthTab() {
     box.innerHTML = `<div class="muted" style="margin-bottom:10px;">Средний возраст файлов: ${red.avg_age_days} дн. · Максимальный: ${red.max_age_days} дн.</div>` +
       (red.dark_files.length
         ? `<table><thead><tr><th>Файл</th><th>Размер</th><th>Последний доступ</th></tr></thead><tbody>` +
-          red.dark_files.map(f => `<tr><td>${escapeHtml(f.name)}</td><td class="mono">${fmtBytes(f.size)}</td><td class="muted">${f.accessed_at}</td></tr>`).join('') +
+          red.dark_files.map(f => `<tr><td>${escapeHtml(f.name)}</td><td class="mono">${fmtBytes(f.size)}</td><td class="muted mono">${f.accessed_at}</td></tr>`).join('') +
           `</tbody></table>`
         : '<p class="muted">Неактивных файлов по заданному порогу нет.</p>');
   } else if (state.healthTab === 'retention') {
@@ -703,7 +754,7 @@ function renderHealthTab() {
         <input type="text" id="retPat" placeholder=".log,.tmp или *" value="*" style="width:130px;" />
         <input type="number" id="retDays" value="180" style="width:85px;" />
         <select id="retAct"><option value="archive">Архивировать</option><option value="delete">Удалить</option></select>
-        <button class="btn btn-sm" onclick="createRetention()">+ Правило</button>
+        <button class="btn btn-primary btn-sm" onclick="createRetention()">+ Правило</button>
       </div>` : '';
     const tbl = state.retentionRules.length
       ? `<table><thead><tr><th>Правило</th><th>Маска</th><th>Дней</th><th>Действие</th><th>Кандидатов</th><th></th></tr></thead><tbody>` +
@@ -775,15 +826,15 @@ async function loadSnapshots() {
       <tr>
         <td class="mono">#${b.id}</td>
         <td><strong>${escapeHtml(b.source_label)}</strong></td>
-        <td><span class="pill">${b.kind}</span></td>
-        <td class="mono">${b.parent_backup_id ? `← #${b.parent_backup_id}` : 'базовая'}</td>
+        <td><span class="pill ${b.kind === 'full' ? 'pill-accent' : ''}">${b.kind.toUpperCase()}</span></td>
+        <td class="mono">${b.parent_backup_id ? `FULL/INC #${b.parent_backup_id} → #${b.id}` : `FULL #${b.id}`}</td>
         <td class="mono">${b.files_count}</td>
         <td class="mono">${fmtBytes(b.size_bytes)}</td>
-        <td class="mono">${b.checksum}…</td>
-        <td><span class="pill ${b.verified ? 'pill-ok' : 'pill-err'}">${b.verified ? 'OK' : 'Ошибка'}</span></td>
-        <td class="muted">${b.created_at}</td>
+        <td class="mono"><span class="copy-hash" onclick="copyText('${b.checksum}')">${b.checksum.slice(0, 12)}…</span></td>
+        <td><span class="pill ${b.verified ? 'pill-ok' : 'pill-err'}">${b.verified ? '✓ SHA-256 OK' : '✕ Ошибка'}</span></td>
+        <td class="muted mono">${b.created_at}</td>
         <td>
-          <button class="btn btn-ghost btn-sm" onclick="verifySnap(${b.id})">SHA-256</button>
+          <button class="btn btn-ghost btn-sm" onclick="verifySnap(${b.id})">Проверить</button>
           ${isAdmin() ? `<button class="btn btn-ghost btn-sm" onclick="restoreSnap(${b.id})">Восстановить</button>` : ''}
         </td>
       </tr>`).join('')
@@ -805,7 +856,7 @@ async function loadSnapshots() {
         <td class="mono">#${u.id}</td>
         <td><strong>${escapeHtml(u.username)}</strong></td>
         <td><span class="pill">${u.role}</span></td>
-        <td class="muted">${u.created_at}</td>
+        <td class="muted mono">${u.created_at}</td>
         <td>${u.id !== window.APP_USER.id
           ? `<button class="btn btn-ghost btn-sm" onclick="toggleRole(${u.id}, '${u.role === 'admin' ? 'auditor' : 'admin'}')">Сделать ${u.role === 'admin' ? 'auditor' : 'admin'}</button>`
           : '<span class="muted">Текущий пользователь</span>'}</td>
@@ -846,5 +897,4 @@ window.toggleRole = async function(id, role) {
   loadSnapshots();
 };
 
-// Init
 loadOverview();

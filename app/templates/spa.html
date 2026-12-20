@@ -13,6 +13,7 @@
       <div class="app-brand">
         <div class="app-brand-mark">FS</div>
         <span>FS Lab</span>
+        <span class="ver-tag">v2.0</span>
       </div>
       <nav class="seg-nav" id="mainNav">
         <button class="seg-btn active" data-view="explorer">Карта хранилища</button>
@@ -23,9 +24,16 @@
     </div>
 
     <div class="app-bar-right">
-      <select id="globalSourceSelect" title="Активный источник"></select>
-      <button class="btn btn-ghost btn-sm" id="btnTheme" title="Переключить тему">Тема</button>
+      <div class="source-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <select id="globalSourceSelect" title="Активный источник"></select>
+      </div>
+      <div class="bar-sep"></div>
+      <button class="btn btn-ghost btn-icon" id="btnTheme" title="Переключить тему">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
       <button class="btn btn-ghost btn-sm" id="btnAbout">О проекте</button>
+      <div class="bar-sep"></div>
       <span class="pill" id="userBadge">{{ user.username }} · {{ user.role }}</span>
       <form method="post" action="/logout" style="margin:0;">
         <button type="submit" class="btn btn-ghost btn-sm">Выход</button>
@@ -40,7 +48,7 @@
         <div class="breadcrumbs" id="treemapBreadcrumbs"></div>
         <div class="ws-toolbar-group">
           {% if user.role == 'admin' %}
-          <button class="btn btn-sm" id="btnOpenConnect">+ Подключить каталог</button>
+          <button class="btn btn-primary btn-sm" id="btnOpenConnect">+ Подключить каталог</button>
           <button class="btn btn-ghost btn-sm" id="btnScanCurrent">Пересканировать</button>
           <button class="btn btn-ghost btn-sm" id="btnQuickBackup">Сделать снимок</button>
           {% endif %}
@@ -52,9 +60,16 @@
           <div class="panel-head">
             <div>
               <h3 class="panel-title">Визуальная карта пространства (Treemap)</h3>
-              <div class="panel-sub">Кликните по каталогу для перехода внутрь · Размер блока пропорционален объёму</div>
+              <div class="panel-sub">Кликните по каталогу для перехода внутрь · Площадь пропорциональна объёму</div>
             </div>
-            <span class="mono muted" id="treemapMeta">—</span>
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <div class="treemap-legend">
+                <span><i class="legend-dot" style="background:#93c5fd;"></i>Каталоги</span>
+                <span><i class="legend-dot" style="background:#fcd34d;"></i>Файлы</span>
+                <span><i class="legend-dot" style="background:#cbd5e1;"></i>Прочие</span>
+              </div>
+              <span class="mono muted" id="treemapMeta">—</span>
+            </div>
           </div>
           <div class="treemap-wrap">
             <canvas id="treemapCanvas"></canvas>
@@ -63,16 +78,29 @@
         </div>
 
         <div class="panel panel-pad" id="inspectorPanel">
-          <h3 class="panel-title" style="margin-bottom:10px;">Инспектор источника</h3>
+          <div class="health-hero">
+            <div class="ring-wrap">
+              <svg viewBox="0 0 60 60">
+                <circle class="ring-bg" cx="30" cy="30" r="24" />
+                <circle class="ring-fg" id="healthRingCircle" cx="30" cy="30" r="24" stroke-dasharray="150.8" stroke-dashoffset="150.8" />
+              </svg>
+              <div class="ring-val" id="inspIndex">—</div>
+            </div>
+            <div>
+              <div style="font-weight:600;font-size:13.5px;">Индекс здоровья ФС</div>
+              <div class="panel-sub" id="inspToxSub">Токсичность: —</div>
+            </div>
+          </div>
+
           <div class="insp-stat-grid">
-            <div class="insp-stat"><div class="k">Индекс здоровья</div><div class="v" id="inspIndex">—</div></div>
             <div class="insp-stat"><div class="k">Объектов ФС</div><div class="v" id="inspObjects">—</div></div>
             <div class="insp-stat"><div class="k">Общий объём</div><div class="v" id="inspSize">—</div></div>
             <div class="insp-stat"><div class="k">Замеров I/O</div><div class="v" id="inspRuns">—</div></div>
+            <div class="insp-stat"><div class="k">Снимков</div><div class="v" id="inspBackups">—</div></div>
           </div>
 
-          <div style="font-size:12px;font-weight:600;margin-bottom:6px;">Подключённые каталоги</div>
-          <div id="sourcesMiniList" style="display:flex;flex-direction:column;gap:6px;max-height:215px;overflow-y:auto;"></div>
+          <div style="font-size:11.5px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Подключённые каталоги</div>
+          <div id="sourcesMiniList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
         </div>
       </div>
 
@@ -80,14 +108,14 @@
         <div class="panel-head">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;">
             <h3 class="panel-title">Реестр объектов</h3>
-            <input type="text" id="objSearch" placeholder="Мгновенный поиск по имени, пути, владельцу, SHA-256..." style="min-width:300px;flex:1;max-width:460px;" />
+            <input type="text" id="objSearch" placeholder="Мгновенный поиск по имени, пути, владельцу, SHA-256..." style="min-width:280px;flex:1;max-width:440px;" />
             <select id="objTypeFilter">
               <option value="">Все типы</option>
               <option value="file">Файлы</option>
               <option value="dir">Каталоги</option>
             </select>
           </div>
-          <span class="muted" id="objTotalLabel">0 объектов</span>
+          <span class="mono muted" id="objTotalLabel">0 объектов</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -119,49 +147,63 @@
     <section class="view-panel" id="view-benchmark">
       <div class="lab-grid">
         <div class="panel panel-pad">
-          <h3 class="panel-title" style="margin-bottom:4px;">Параметры эксперимента</h3>
-          <div class="panel-sub" style="margin-bottom:14px;">Замер влияния числа объектов на скорость операций</div>
+          <h3 class="panel-title" style="margin-bottom:2px;">Параметры эксперимента</h3>
+          <div class="panel-sub" style="margin-bottom:12px;">Замер влияния числа объектов на скорость I/O</div>
 
           {% if user.role == 'admin' %}
-          <div style="display:flex;gap:6px;margin-bottom:12px;">
-            <button class="btn btn-ghost btn-sm" onclick="applyPreset(16, '200,1000,3000')">Быстрый (16 МБ)</button>
-            <button class="btn btn-ghost btn-sm" onclick="applyPreset(64, '500,2500,8000')">Средний (64 МБ)</button>
-            <button class="btn btn-ghost btn-sm" onclick="applyPreset(256, '1000,5000,15000')">Стенд (256 МБ)</button>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-card active" onclick="applyPreset(this, 16, '200,1000,3000')"><span class="t">Быстрый</span><span class="s">16 МБ · 3k</span></button>
+            <button class="preset-card" onclick="applyPreset(this, 64, '500,2500,8000')"><span class="t">Средний</span><span class="s">64 МБ · 8k</span></button>
+            <button class="preset-card" onclick="applyPreset(this, 256, '1000,5000,15000')"><span class="t">Стенд</span><span class="s">256 МБ · 15k</span></button>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
-            <label style="font-size:12px;">Объём каждого набора (МБ)<br/><input type="number" id="benchSizeMb" value="16" step="1" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Наборы (число файлов через запятую)<br/><input type="text" id="benchCounts" value="200,1000,3000" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Носитель (метка)<br/><input type="text" id="benchDevice" value="SSD (NTFS)" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Целевой каталог (опционально, напр. E:\ для USB)<br/><input type="text" id="benchTargetDir" placeholder="По умолчанию: datasets_storage" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Повторов (медиана)<br/><input type="number" id="benchRepeats" value="3" min="1" max="7" style="width:100%;margin-top:3px;" /></label>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+            <label style="font-size:12px;">Объём набора (МБ)<br/><input type="number" id="benchSizeMb" value="16" step="1" style="width:100%;margin-top:3px;" /></label>
+            <label style="font-size:12px;">Число файлов через запятую<br/><input type="text" id="benchCounts" value="200,1000,3000" style="width:100%;margin-top:3px;" /></label>
+            <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">
+              <label style="font-size:12px;">Носитель<br/><input type="text" id="benchDevice" value="SSD (NTFS)" style="width:100%;margin-top:3px;" /></label>
+              <label style="font-size:12px;">Повторы<br/><input type="number" id="benchRepeats" value="3" min="1" max="7" style="width:100%;margin-top:3px;" /></label>
+            </div>
+            <label style="font-size:12px;">Целевой каталог (опционально, напр. E:\)<br/><input type="text" id="benchTargetDir" placeholder="По умолчанию: datasets_storage" style="width:100%;margin-top:3px;" /></label>
           </div>
-          <button class="btn" id="btnStartSuite" style="width:100%;">Запустить серию замеров</button>
+          <button class="btn btn-primary" id="btnStartSuite" style="width:100%;">Запустить серию замеров</button>
           {% else %}
           <p class="muted">Запуск бенчмарков доступен роли Администратора.</p>
           {% endif %}
 
           <div class="progress-bar"><div id="benchProgressFill"></div></div>
-          <div class="terminal" id="benchTerminal">Готов к запуску эксперимента. В таблице справа показаны последние сохранённые замеры.</div>
+          <div class="terminal-wrap">
+            <div class="terminal-head">
+              <span><i class="term-dot" id="termDot"></i>stdout · benchmark runner</span>
+              <span id="termStatus">ready</span>
+            </div>
+            <div class="terminal" id="benchTerminal">Готов к запуску эксперимента. Справа — сохранённые замеры стенда.</div>
+          </div>
         </div>
 
         <div class="panel panel-pad">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div class="bench-summary" id="benchSummary">
+            <div class="bench-kpi"><div class="k">Базовая скорость copy</div><div class="v" id="bsBase">—</div></div>
+            <div class="bench-kpi"><div class="k">Пиковая деградация</div><div class="v" id="bsPeak">—</div></div>
+            <div class="bench-kpi"><div class="k">Потеря пропускной спос.</div><div class="v" id="bsLoss">—</div></div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
-              <h3 class="panel-title">График зависимости от числа объектов</h3>
-              <div class="panel-sub">Переключайте метрику для анализа деградации I/O</div>
+              <h3 class="panel-title">Зависимость скорости от числа объектов</h3>
+              <div class="panel-sub">Медиана по серии повторов при фиксированном объёме</div>
             </div>
             <div class="seg-nav" id="benchMetricSwitch">
-              <button class="seg-btn active" data-metric="throughput">Скорость (МБ/с)</button>
-              <button class="seg-btn" data-metric="slowdown">Замедление (k×)</button>
-              <button class="seg-btn" data-metric="duration">Время (с)</button>
+              <button class="seg-btn active" data-metric="throughput">МБ/с</button>
+              <button class="seg-btn" data-metric="slowdown">Замедление k×</button>
+              <button class="seg-btn" data-metric="duration">Время, с</button>
             </div>
           </div>
-          <canvas id="labChart" height="230"></canvas>
+          <canvas id="labChart" height="215"></canvas>
         </div>
       </div>
 
-      <div class="panel" style="margin-bottom:14px;">
+      <div class="panel" style="margin-bottom:16px;">
         <div class="panel-head">
           <h3 class="panel-title">Сводная матрица замеров</h3>
           <span class="pill" id="queueModeBadge">queue</span>
@@ -176,12 +218,13 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel panel-ref">
         <div class="panel-head">
           <div>
             <h3 class="panel-title">Контрольный референс (В.Г. Абашин, 2025, табл. 2.3.1–2.3.2)</h3>
             <div class="panel-sub">Эталонные замеры копирования наборов с разным числом объектов для сопоставления</div>
           </div>
+          <span class="pill pill-accent">Эталон</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -197,14 +240,20 @@
       <div class="health-grid">
         <div class="panel panel-pad">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 class="panel-title">Диагностика и TCO</h3>
-            <a href="/analytics/export.csv" id="btnExportCsv" class="btn btn-ghost btn-sm">CSV</a>
+            <h3 class="panel-title">Диагностика и экономика</h3>
+            <a href="/analytics/export.csv" id="btnExportCsv" class="btn btn-ghost btn-sm">Экспорт CSV</a>
           </div>
+
+          <div class="section-cap">Состояние файловой системы</div>
           <div class="insp-stat-grid">
             <div class="insp-stat"><div class="k">Индекс (0–100)</div><div class="v" id="hlIndex">—</div></div>
             <div class="insp-stat"><div class="k">Токсичность T</div><div class="v" id="hlTox">—</div></div>
             <div class="insp-stat"><div class="k">Плотность</div><div class="v" id="hlDensity">—</div></div>
             <div class="insp-stat"><div class="k">Замедление k</div><div class="v" id="hlSlowdown">—</div></div>
+          </div>
+
+          <div class="section-cap">Экономика (TCO и энергия)</div>
+          <div class="insp-stat-grid">
             <div class="insp-stat"><div class="k">Стоимость / год</div><div class="v" id="hlCost">—</div></div>
             <div class="insp-stat"><div class="k">Энергия / год</div><div class="v" id="hlEnergy">—</div></div>
           </div>
@@ -212,11 +261,13 @@
 
           {% if user.role == 'admin' %}
           <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
-            <div style="font-size:12px;font-weight:600;">Параметры расчёта</div>
+            <div class="section-cap" style="margin-bottom:2px;">Параметры расчёта</div>
             <label style="font-size:12px;">Порог «тёмных данных» (дней)<br/><input type="number" id="inDarkDays" value="180" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Тариф хранения (₽/ГБ/год)<br/><input type="number" step="0.5" id="inCostRub" value="24" style="width:100%;margin-top:3px;" /></label>
-            <label style="font-size:12px;">Энергопотребление (кВт·ч/ГБ/год)<br/><input type="number" step="0.01" id="inEnergyKwh" value="0.12" style="width:100%;margin-top:3px;" /></label>
-            <button class="btn" id="btnRecalcMetrics">Пересчитать аудит</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:12px;">Тариф (₽/ГБ/год)<br/><input type="number" step="0.5" id="inCostRub" value="24" style="width:100%;margin-top:3px;" /></label>
+              <label style="font-size:12px;">кВт·ч/ГБ/год<br/><input type="number" step="0.01" id="inEnergyKwh" value="0.12" style="width:100%;margin-top:3px;" /></label>
+            </div>
+            <button class="btn btn-primary" id="btnRecalcMetrics">Пересчитать аудит</button>
           </div>
           {% endif %}
         </div>
@@ -224,10 +275,10 @@
         <div class="panel">
           <div class="sub-tabs" id="healthSubTabs">
             <button class="sub-tab active" data-tab="recs">Рекомендации</button>
-            <button class="sub-tab" data-tab="dups">Дубликаты SHA-256</button>
-            <button class="sub-tab" data-tab="versions">Версии файлов</button>
-            <button class="sub-tab" data-tab="dark">Неактивные файлы</button>
-            <button class="sub-tab" data-tab="retention">Политики Retention</button>
+            <button class="sub-tab" data-tab="dups" id="tabDups">Дубликаты SHA-256</button>
+            <button class="sub-tab" data-tab="versions" id="tabVersions">Версии файлов</button>
+            <button class="sub-tab" data-tab="dark" id="tabDark">Неактивные</button>
+            <button class="sub-tab" data-tab="retention" id="tabRetention">Retention</button>
           </div>
           <div class="panel-pad" id="healthTabContent"></div>
         </div>
@@ -236,7 +287,7 @@
 
     <!-- VIEW 4: SNAPSHOTS, AUDIT & USERS -->
     <section class="view-panel" id="view-snapshots">
-      <div class="panel" style="margin-bottom:14px;">
+      <div class="panel" style="margin-bottom:16px;">
         <div class="panel-head">
           <div>
             <h3 class="panel-title">Резервные копии (Full &amp; Incremental)</h3>
@@ -248,20 +299,20 @@
               <option value="full">Полная копия (full)</option>
               <option value="incremental">Инкрементальная (incremental)</option>
             </select>
-            <button class="btn btn-sm" id="btnCreateBackup">Создать копию</button>
+            <button class="btn btn-primary btn-sm" id="btnCreateBackup">Создать копию</button>
           </div>
           {% endif %}
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ID</th><th>Источник</th><th>Тип</th><th>Цепочка</th><th>Файлов</th><th>Размер</th><th>SHA-256</th><th>Статус</th><th>Создана</th><th>Действия</th></tr></thead>
+            <thead><tr><th>ID</th><th>Источник</th><th>Тип</th><th>Цепочка</th><th>Файлов</th><th>Размер</th><th>SHA-256</th><th>Целостность</th><th>Создана</th><th>Действия</th></tr></thead>
             <tbody id="backupsTableBody"></tbody>
           </table>
         </div>
       </div>
 
       {% if user.role == 'admin' %}
-      <div class="panel" style="margin-bottom:14px;">
+      <div class="panel" style="margin-bottom:16px;">
         <div class="panel-head"><h3 class="panel-title">Пользователи и роли (RBAC)</h3></div>
         <div class="table-wrap">
           <table>
@@ -284,7 +335,7 @@
     </section>
   </main>
 
-  <!-- MODAL: CONNECT SOURCE WITH FOLDER BROWSER -->
+  <!-- MODAL: CONNECT SOURCE -->
   <div class="modal-backdrop" id="connectModal">
     <div class="modal">
       <div class="panel-head">
@@ -308,7 +359,7 @@
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button class="btn btn-ghost" onclick="closeModal('connectModal')">Отмена</button>
-          <button class="btn" id="btnConfirmConnect">Подключить и просканировать</button>
+          <button class="btn btn-primary" id="btnConfirmConnect">Подключить и просканировать</button>
         </div>
       </div>
     </div>
@@ -328,7 +379,7 @@
           <tr><th>Дисциплина</th><td>Экология данных</td></tr>
           <tr><th>Тема</th><td>Система оценки влияния количества объектов файловой системы на скорость операций с данными</td></tr>
           <tr><th>Руководитель</th><td>Эбрахим Али, старший преподаватель</td></tr>
-          <tr><th>Стек</th><td>Python 3.11, FastAPI, SQLAlchemy ORM, SQLite/PostgreSQL, Redis + RQ, bcrypt, Chart.js, HTML5 Canvas Treemap</td></tr>
+          <tr><th>Стек</th><td>Python 3.11, FastAPI, SQLAlchemy ORM, SQLite/PostgreSQL, Redis + RQ, bcrypt, Chart.js, Canvas Treemap</td></tr>
           <tr><th>Репозиторий</th><td class="mono">https://github.com/bezuglov-ivan/fs-eco-system</td></tr>
         </table>
       </div>
