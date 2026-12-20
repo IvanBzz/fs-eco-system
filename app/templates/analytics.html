@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Аудит и здоровье — FS Pulse{% endblock %}
-{% block page_title %}Аудит структуры данных, TCO и симулятор оптимизации{% endblock %}
+{% block title %}Аудит и метрики — FS Monitor{% endblock %}
+{% block page_title %}Аудит и метрики экологичности{% endblock %}
 {% block topbar_actions %}
   <a href="/analytics/export.csv{% if selected_source %}?source_id={{ selected_source.id }}{% endif %}" class="btn btn-secondary btn-sm">Экспорт CSV</a>
 {% endblock %}
@@ -8,15 +8,15 @@
 {% block content %}
 <div class="card">
   <form method="get" action="/analytics" class="inline">
-    <label class="muted"><strong>Источник:</strong></label>
+    <label class="muted">Источник:</label>
     <select name="source_id" onchange="this.form.submit()">
       {% for s in sources %}
       <option value="{{ s.id }}" {% if selected_source and selected_source.id == s.id %}selected{% endif %}>{{ s.label }}</option>
       {% endfor %}
     </select>
     <label class="muted">Порог неактивности (дн.):</label>
-    <input type="number" name="dark_days" value="{{ dark_days }}" style="width:90px;" />
-    <button type="submit" class="btn btn-secondary btn-sm">Обновить срез</button>
+    <input type="number" name="dark_days" value="{{ dark_days }}" style="width:86px;" />
+    <button type="submit" class="btn btn-secondary btn-sm">Обновить</button>
   </form>
 </div>
 
@@ -24,16 +24,16 @@
 <div class="card">
   <div class="card-header">
     <div>
-      <h3>Параметры расчёта Health Score, стоимости и энергопотребления</h3>
-      <div class="card-sub">Удельные тарифы СХД/облака и порог «тёмных данных» настраиваются под вашу инфраструктуру</div>
+      <h3>Пересчёт метрик, стоимости и энергопотребления</h3>
+      <div class="card-sub">Задайте удельные показатели хранения для расчёта годовых затрат</div>
     </div>
   </div>
   <form method="post" action="/analytics/calculate" class="inline">
     <input type="hidden" name="source_id" value="{{ selected_source.id }}" />
-    <label class="muted">Неактивность (дн.): <input type="number" name="dark_days" value="{{ dark_days }}" style="width:82px;" /></label>
-    <label class="muted">Тариф (₽/ГБ/год): <input type="number" step="0.5" name="cost_per_gb_year" value="{{ default_cost }}" style="width:92px;" /></label>
-    <label class="muted">Энергия (кВт·ч/ГБ/год): <input type="number" step="0.01" name="energy_kwh_per_gb_year" value="{{ default_energy }}" style="width:92px;" /></label>
-    <button type="submit" class="btn">Пересчитать аудит</button>
+    <label class="muted">Неактивность (дн.): <input type="number" name="dark_days" value="{{ dark_days }}" style="width:80px;" /></label>
+    <label class="muted">Тариф (₽/ГБ/год): <input type="number" step="0.5" name="cost_per_gb_year" value="{{ default_cost }}" style="width:90px;" /></label>
+    <label class="muted">Энергия (кВт·ч/ГБ/год): <input type="number" step="0.01" name="energy_kwh_per_gb_year" value="{{ default_energy }}" style="width:90px;" /></label>
+    <button type="submit" class="btn">Рассчитать</button>
   </form>
 </div>
 {% endif %}
@@ -41,106 +41,76 @@
 {% if latest_metric %}
 <div class="grid-4">
   <div class="kpi">
-    <div class="kpi-top"><span class="label">Health Score</span><span class="kpi-icon emerald">★</span></div>
-    <div class="value">{{ latest_metric.index_value }}<span style="font-size:15px;color:var(--text-muted);"> / 100</span></div>
+    <div class="label">Интегральный индекс</div>
+    <div class="value">{{ latest_metric.index_value }}<span class="unit">/ 100</span></div>
     <div class="progress-track">
       <div class="progress-fill {% if latest_metric.index_value >= 75 %}good{% elif latest_metric.index_value >= 50 %}warn{% else %}bad{% endif %}" style="width:{{ latest_metric.index_value }}%;"></div>
     </div>
-    <div class="sub">Индекс токсичности: {{ latest_metric.toxicity_value }}</div>
+    <div class="sub">Токсичность T = {{ latest_metric.toxicity_value }}</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top"><span class="label">Фрагментация ФС</span><span class="kpi-icon amber">⚡</span></div>
-    <div class="value">{{ "{:,.0f}".format(latest_metric.objects_per_gb).replace(",", " ") }} <span style="font-size:13px;color:var(--text-muted);">об./ГБ</span></div>
-    <div class="sub">Замедление операций: <strong>{{ latest_metric.slowdown_k }}×</strong></div>
+    <div class="label">Плотность и замедление</div>
+    <div class="value">{{ "{:,.0f}".format(latest_metric.objects_per_gb).replace(",", " ") }}<span class="unit">об./ГБ</span></div>
+    <div class="sub">Коэффициент замедления k = {{ latest_metric.slowdown_k }}×</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top"><span class="label">Дубликаты / Неактивные</span><span class="kpi-icon">◫</span></div>
-    <div class="value">{{ (latest_metric.dup_share * 100) | round(1) }}% <span style="color:var(--text-muted);font-size:18px;">/</span> {{ (latest_metric.dark_share * 100) | round(1) }}%</div>
-    <div class="sub">Дефекты метаданных: {{ (latest_metric.quality_issues_share * 100) | round(1) }}%</div>
+    <div class="label">Дубликаты / Неактивные</div>
+    <div class="value">{{ (latest_metric.dup_share * 100) | round(1) }}% / {{ (latest_metric.dark_share * 100) | round(1) }}%</div>
+    <div class="sub">Дефекты качества: {{ (latest_metric.quality_issues_share * 100) | round(1) }}%</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top"><span class="label">TCO и энергопрофиль</span><span class="kpi-icon rose">₽</span></div>
-    <div class="value">{{ latest_metric.cost_rub_year }} ₽<span style="font-size:13px;color:var(--text-muted);">/год</span></div>
+    <div class="label">Годовые затраты</div>
+    <div class="value">{{ latest_metric.cost_rub_year }}<span class="unit">₽/год</span></div>
     <div class="sub">{{ latest_metric.energy_kwh_year }} кВт·ч · Избыт.: {{ latest_metric.excess_cost_rub_year }} ₽ / {{ latest_metric.excess_energy_kwh_year }} кВт·ч</div>
   </div>
 </div>
 
-<!-- Интерактивный What-If симулятор оптимизации -->
 <div class="card">
   <div class="card-header">
     <div>
-      <h3>Симулятор оптимизации хранилища (What-If)</h3>
-      <div class="card-sub">Оцените эффект от упаковки мелких файлов, дедупликации и архивирования до применения изменений</div>
+      <h3>Декомпозиция показателей</h3>
+      <div class="card-sub">Четыре группы метрик (объёмные/структурные, избыточность, актуальность, качество)</div>
     </div>
   </div>
-  <div class="sim-grid">
-    <div>
-      <div class="sim-slider-row">
-        <label><span>Контейнеризация мелких файлов (tar/squashfs)</span><strong id="valPack">50%</strong></label>
-        <input type="range" id="slPack" min="0" max="90" value="50" oninput="updateSim()" />
-      </div>
-      <div class="sim-slider-row">
-        <label><span>Дедупликация точных копий (SHA-256)</span><strong id="valDedup">80%</strong></label>
-        <input type="range" id="slDedup" min="0" max="100" value="80" oninput="updateSim()" />
-      </div>
-      <div class="sim-slider-row">
-        <label><span>Перевод неактивных данных в холодный архив</span><strong id="valDark">60%</strong></label>
-        <input type="range" id="slDark" min="0" max="100" value="60" oninput="updateSim()" />
-      </div>
-    </div>
-    <div class="sim-output">
-      <div class="muted" style="font-size:12px;">Прогнозный Health Score после оптимизации</div>
-      <div class="big" id="simScore">—</div>
-      <div style="margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:4px;">
-        <div>Ожидаемое ускорение I/O: <strong id="simSpeedup">—</strong></div>
-        <div>Снижение TCO: <strong id="simCostSave">—</strong></div>
-        <div>Экономия энергии: <strong id="simEnergySave">—</strong></div>
-      </div>
-    </div>
+  <div class="factor-row">
+    <span>Замедление операций (вес 0.35)</span>
+    <div class="progress-track" style="margin:0;"><div class="progress-fill {% if latest_metric.slowdown_k > 3 %}bad{% elif latest_metric.slowdown_k > 1.5 %}warn{% else %}good{% endif %}" style="width:{{ [100, (latest_metric.slowdown_k / 5.0 * 100) | round(0)] | min }}%;"></div></div>
+    <span class="mono" style="text-align:right;">{{ latest_metric.slowdown_k }}×</span>
+  </div>
+  <div class="factor-row">
+    <span>Плотность объектов (вес 0.20)</span>
+    <div class="progress-track" style="margin:0;"><div class="progress-fill" style="width:{{ [100, (latest_metric.objects_per_gb / 50000.0 * 100) | round(0)] | min }}%;"></div></div>
+    <span class="mono" style="text-align:right;">{{ "{:,.0f}".format(latest_metric.objects_per_gb).replace(",", " ") }}</span>
+  </div>
+  <div class="factor-row">
+    <span>Доля дубликатов (вес 0.20)</span>
+    <div class="progress-track" style="margin:0;"><div class="progress-fill {% if latest_metric.dup_share > 0.15 %}bad{% else %}good{% endif %}" style="width:{{ (latest_metric.dup_share * 100) | round(1) }}%;"></div></div>
+    <span class="mono" style="text-align:right;">{{ (latest_metric.dup_share * 100) | round(1) }}%</span>
+  </div>
+  <div class="factor-row">
+    <span>«Тёмные данные» (вес 0.15)</span>
+    <div class="progress-track" style="margin:0;"><div class="progress-fill {% if latest_metric.dark_share > 0.3 %}warn{% else %}good{% endif %}" style="width:{{ (latest_metric.dark_share * 100) | round(1) }}%;"></div></div>
+    <span class="mono" style="text-align:right;">{{ (latest_metric.dark_share * 100) | round(1) }}%</span>
+  </div>
+  <div class="factor-row">
+    <span>Дефекты качества (вес 0.10)</span>
+    <div class="progress-track" style="margin:0;"><div class="progress-fill" style="width:{{ (latest_metric.quality_issues_share * 100) | round(1) }}%;"></div></div>
+    <span class="mono" style="text-align:right;">{{ (latest_metric.quality_issues_share * 100) | round(1) }}%</span>
   </div>
 </div>
 
-<script>
-const baseScore = {{ latest_metric.index_value }};
-const baseSlowdown = {{ latest_metric.slowdown_k }};
-const baseExcessCost = {{ latest_metric.excess_cost_rub_year }};
-const baseExcessEnergy = {{ latest_metric.excess_energy_kwh_year }};
-
-function updateSim() {
-  const p = Number(document.getElementById('slPack').value);
-  const d = Number(document.getElementById('slDedup').value);
-  const a = Number(document.getElementById('slDark').value);
-  document.getElementById('valPack').textContent = p + '%';
-  document.getElementById('valDedup').textContent = d + '%';
-  document.getElementById('valDark').textContent = a + '%';
-
-  const gainScore = (100 - baseScore) * (0.50 * (p / 100) + 0.25 * (d / 100) + 0.25 * (a / 100));
-  const newScore = Math.min(99.5, baseScore + gainScore);
-  const speedup = 1 + Math.max(0, baseSlowdown - 1) * (p / 100) * 0.78;
-  const cleanupRatio = Math.min(1, (d * 0.55 + a * 0.45) / 100);
-  const costSave = baseExcessCost * cleanupRatio;
-  const energySave = baseExcessEnergy * cleanupRatio;
-
-  document.getElementById('simScore').textContent = newScore.toFixed(1) + ' / 100';
-  document.getElementById('simSpeedup').textContent = speedup.toFixed(2) + '×';
-  document.getElementById('simCostSave').textContent = costSave.toFixed(2) + ' ₽/год';
-  document.getElementById('simEnergySave').textContent = energySave.toFixed(4) + ' кВт·ч/год';
-}
-updateSim();
-</script>
-
 <div class="card">
-  <div class="card-header"><h3>План практических рекомендаций</h3></div>
+  <div class="card-header"><h3>Рекомендации по оптимизации</h3></div>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Категория</th><th>Рекомендация</th><th>Высвобождение, МБ</th><th>Ожид. ускорение</th></tr></thead>
       <tbody>
         {% for r in recommendations %}
         <tr>
-          <td><span class="badge badge-admin">{{ r.category }}</span></td>
+          <td><span class="badge">{{ r.category }}</span></td>
           <td>{{ r.text }}</td>
           <td class="mono">{{ r.expected_gain_mb }}</td>
           <td><span class="badge badge-ok">{{ r.expected_speedup }}×</span></td>
@@ -172,7 +142,7 @@ updateSim();
   <div class="card">
     <div class="card-header">
       <div>
-        <h3>Неактивные («тёмные») данные ({{ redundancy.dark_count }})</h3>
+        <h3>Неактивные файлы ({{ redundancy.dark_count }})</h3>
         <div class="card-sub">Средний возраст: {{ redundancy.avg_age_days }} дн. · Макс.: {{ redundancy.max_age_days }} дн.</div>
       </div>
     </div>

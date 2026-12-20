@@ -1,51 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Дашборд — FS Pulse{% endblock %}
-{% block page_title %}Обзор производительности и здоровья хранилища{% endblock %}
+{% block title %}Дашборд — FS Monitor{% endblock %}
+{% block page_title %}Дашборд{% endblock %}
 {% block topbar_actions %}
-  <span class="badge badge-admin">Очередь: {{ queue_mode }}</span>
-  <a href="/benchmarks" class="btn btn-sm">+ Новый замер I/O</a>
+  <span class="badge">Очередь: {{ queue_mode }}</span>
+  <a href="/benchmarks" class="btn btn-sm">Запустить замер</a>
 {% endblock %}
 
 {% block content %}
 <div class="grid-4">
   <div class="kpi">
-    <div class="kpi-top">
-      <span class="label">Индекс здоровья хранилища</span>
-      <span class="kpi-icon emerald">★</span>
-    </div>
-    <div class="value">{{ latest_metric.index_value if latest_metric else "—" }}{% if latest_metric %}<span style="font-size:15px;color:var(--text-muted);font-weight:500;"> / 100</span>{% endif %}</div>
+    <div class="label">Индекс экологичности</div>
+    <div class="value">{{ latest_metric.index_value if latest_metric else "—" }}{% if latest_metric %}<span class="unit">/ 100</span>{% endif %}</div>
+    {% if latest_metric %}
     <div class="progress-track">
-      {% set idx = latest_metric.index_value if latest_metric else 0 %}
-      <div class="progress-fill {% if idx >= 75 %}good{% elif idx >= 50 %}warn{% else %}bad{% endif %}" style="width: {{ idx }}%;"></div>
+      <div class="progress-fill {% if latest_metric.index_value >= 75 %}good{% elif latest_metric.index_value >= 50 %}warn{% else %}bad{% endif %}" style="width: {{ latest_metric.index_value }}%;"></div>
     </div>
-    <div class="sub">Коэффициент токсичности: {{ latest_metric.toxicity_value if latest_metric else "нет замеров" }}</div>
+    {% endif %}
+    <div class="sub">Токсичность: {{ latest_metric.toxicity_value if latest_metric else "нет расчётов" }}</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top">
-      <span class="label">Инвентаризировано объектов</span>
-      <span class="kpi-icon">◫</span>
-    </div>
+    <div class="label">Объектов в реестре</div>
     <div class="value">{{ "{:,}".format(objects_count).replace(",", " ") }}</div>
-    <div class="sub">Объём: <strong>{{ total_size_mb }} МБ</strong> · Источников: {{ sources_count }}</div>
+    <div class="sub">{{ total_size_mb }} МБ · Источников: {{ sources_count }}</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top">
-      <span class="label">Замеров I/O и копий</span>
-      <span class="kpi-icon amber">⚡</span>
-    </div>
+    <div class="label">Выполнено замеров I/O</div>
     <div class="value">{{ runs_count }}</div>
-    <div class="sub">Резервных копий с SHA-256: <strong>{{ backups_count }}</strong></div>
+    <div class="sub">Резервных копий: {{ backups_count }}</div>
   </div>
 
   <div class="kpi">
-    <div class="kpi-top">
-      <span class="label">Расчётная стоимость / год</span>
-      <span class="kpi-icon rose">₽</span>
-    </div>
-    <div class="value">{{ latest_metric.cost_rub_year if latest_metric else "0.0" }} ₽</div>
-    <div class="sub">Энергопрофиль: {{ latest_metric.energy_kwh_year if latest_metric else "0.0" }} кВт·ч/год</div>
+    <div class="label">Стоимость хранения</div>
+    <div class="value">{{ latest_metric.cost_rub_year if latest_metric else "0.0" }}<span class="unit">₽/год</span></div>
+    <div class="sub">Энергия: {{ latest_metric.energy_kwh_year if latest_metric else "0.0" }} кВт·ч/год</div>
   </div>
 </div>
 
@@ -53,22 +42,22 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h3>Пропускная способность I/O от числа файлов</h3>
-        <div class="card-sub">Медианная скорость (МБ/с) операций copy и hash при фиксированном объёме</div>
+        <h3>Скорость операций от числа файлов</h3>
+        <div class="card-sub">Медианная пропускная способность (МБ/с) на операциях copy и hash</div>
       </div>
-      <a href="/benchmarks" class="btn btn-secondary btn-sm">Детали →</a>
+      <a href="/benchmarks" class="btn btn-secondary btn-sm">Таблица замеров</a>
     </div>
-    <canvas id="benchChart" height="210"></canvas>
+    <canvas id="benchChart" height="205"></canvas>
   </div>
 
   <div class="card">
     <div class="card-header">
       <div>
-        <h3>Коэффициент замедления (Slowdown Factor k)</h3>
-        <div class="card-sub">Во сколько раз падает скорость относительно базового набора</div>
+        <h3>Коэффициент замедления k</h3>
+        <div class="card-sub">Относительно базового набора с наименьшим числом файлов</div>
       </div>
     </div>
-    <canvas id="slowdownChart" height="210"></canvas>
+    <canvas id="slowdownChart" height="205"></canvas>
   </div>
 </div>
 
@@ -76,30 +65,31 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h3>Динамика индекса здоровья хранилища</h3>
-        <div class="card-sub">История аудитов экологичности по времени (0–100)</div>
+        <h3>История индекса экологичности</h3>
+        <div class="card-sub">Динамика по последним аудитам (0–100)</div>
       </div>
-      <a href="/analytics" class="btn btn-secondary btn-sm">Аудит →</a>
+      <a href="/analytics" class="btn btn-secondary btn-sm">Подробнее</a>
     </div>
-    <canvas id="ecoChart" height="190"></canvas>
+    <canvas id="ecoChart" height="185"></canvas>
   </div>
 
   <div class="card">
     <div class="card-header">
       <div>
-        <h3>Распределение объёма по типам файлов</h3>
-        <div class="card-sub">Топ-6 расширений в инвентаризированных каталогах (МБ)</div>
+        <h3>Структура объёма по расширениям</h3>
+        <div class="card-sub">Топ-6 типов файлов в проиндексированных каталогах (МБ)</div>
       </div>
-      <a href="/objects" class="btn btn-secondary btn-sm">Реестр →</a>
+      <a href="/objects" class="btn btn-secondary btn-sm">Реестр</a>
     </div>
-    <canvas id="extChart" height="190"></canvas>
+    <canvas id="extChart" height="185"></canvas>
   </div>
 </div>
 
 <script>
-const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)';
-const tickColor = isLight ? '#475569' : '#94a3b8';
+const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+const gridColor = isDark ? '#27272a' : '#f4f4f5';
+const tickColor = isDark ? '#a1a1aa' : '#71717a';
+const primaryLine = isDark ? '#fafafa' : '#18181b';
 
 const benchData = {{ bench_summary | tojson }};
 const labelsSet = [...new Set(benchData.map(r => r.object_count))].sort((a, b) => a - b);
@@ -107,33 +97,33 @@ const labelsSet = [...new Set(benchData.map(r => r.object_count))].sort((a, b) =
 new Chart(document.getElementById('benchChart'), {
   type: 'line',
   data: {
-    labels: labelsSet.map(n => n.toLocaleString('ru-RU') + ' ф.'),
+    labels: labelsSet.map(n => n.toLocaleString('ru-RU')),
     datasets: [
       {
         label: 'Копирование (copy)',
         data: labelsSet.map(c => (benchData.find(r => r.operation === 'copy' && r.object_count === c) || {}).median_throughput_mb_s ?? null),
-        borderColor: '#6366f1',
-        backgroundColor: 'rgba(99,102,241,0.18)',
-        fill: true,
-        tension: 0.35,
-        pointRadius: 5,
+        borderColor: primaryLine,
+        backgroundColor: primaryLine,
+        borderWidth: 2,
+        tension: 0.15,
+        pointRadius: 3.5,
       },
       {
-        label: 'Хеширование (SHA-256)',
+        label: 'Хеширование (hash)',
         data: labelsSet.map(c => (benchData.find(r => r.operation === 'hash' && r.object_count === c) || {}).median_throughput_mb_s ?? null),
-        borderColor: '#06b6d4',
-        backgroundColor: 'rgba(6,182,212,0.14)',
-        fill: true,
-        tension: 0.35,
-        pointRadius: 5,
+        borderColor: '#2563eb',
+        backgroundColor: '#2563eb',
+        borderWidth: 2,
+        tension: 0.15,
+        pointRadius: 3.5,
       }
     ]
   },
   options: {
     responsive: true,
-    plugins: { legend: { labels: { color: tickColor } } },
+    plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12 } } },
     scales: {
-      x: { grid: { color: gridColor }, ticks: { color: tickColor } },
+      x: { grid: { display: false }, ticks: { color: tickColor }, title: { display: true, text: 'Файлов в наборе', color: tickColor } },
       y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: 'МБ/с', color: tickColor } }
     }
   }
@@ -142,33 +132,33 @@ new Chart(document.getElementById('benchChart'), {
 new Chart(document.getElementById('slowdownChart'), {
   type: 'bar',
   data: {
-    labels: labelsSet.map(n => n.toLocaleString('ru-RU') + ' ф.'),
+    labels: labelsSet.map(n => n.toLocaleString('ru-RU')),
     datasets: [
       {
         label: 'Обход (scan)',
         data: labelsSet.map(c => (benchData.find(r => r.operation === 'scan' && r.object_count === c) || {}).slowdown_k ?? 0),
-        backgroundColor: '#10b981',
-        borderRadius: 6,
+        backgroundColor: '#a1a1aa',
+        borderRadius: 3,
       },
       {
         label: 'Копирование (copy)',
         data: labelsSet.map(c => (benchData.find(r => r.operation === 'copy' && r.object_count === c) || {}).slowdown_k ?? 0),
-        backgroundColor: '#6366f1',
-        borderRadius: 6,
+        backgroundColor: primaryLine,
+        borderRadius: 3,
       },
       {
         label: 'Хеширование (hash)',
         data: labelsSet.map(c => (benchData.find(r => r.operation === 'hash' && r.object_count === c) || {}).slowdown_k ?? 0),
-        backgroundColor: '#f59e0b',
-        borderRadius: 6,
+        backgroundColor: '#2563eb',
+        borderRadius: 3,
       }
     ]
   },
   options: {
     responsive: true,
-    plugins: { legend: { labels: { color: tickColor } } },
+    plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12 } } },
     scales: {
-      x: { grid: { display: false }, ticks: { color: tickColor } },
+      x: { grid: { display: false }, ticks: { color: tickColor }, title: { display: true, text: 'Файлов в наборе', color: tickColor } },
       y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: 'Замедление (×)', color: tickColor } }
     }
   }
@@ -179,22 +169,22 @@ const ecoVals = [{% for m in metric_history %}{{ m.index_value }},{% endfor %}];
 new Chart(document.getElementById('ecoChart'), {
   type: 'line',
   data: {
-    labels: ecoLabels.length ? ecoLabels : ['Нет замеров'],
+    labels: ecoLabels.length ? ecoLabels : ['—'],
     datasets: [{
-      label: 'Health Score (0–100)',
+      label: 'Индекс (0–100)',
       data: ecoVals.length ? ecoVals : [0],
-      borderColor: '#10b981',
-      backgroundColor: 'rgba(16,185,129,0.16)',
-      fill: true,
-      tension: 0.35,
-      pointRadius: 4,
+      borderColor: '#15803d',
+      backgroundColor: '#15803d',
+      borderWidth: 2,
+      tension: 0.15,
+      pointRadius: 3,
     }]
   },
   options: {
     responsive: true,
-    plugins: { legend: { labels: { color: tickColor } } },
+    plugins: { legend: { display: false } },
     scales: {
-      x: { grid: { color: gridColor }, ticks: { color: tickColor } },
+      x: { grid: { display: false }, ticks: { color: tickColor } },
       y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor } }
     }
   }
@@ -203,19 +193,24 @@ new Chart(document.getElementById('ecoChart'), {
 const extLabels = {{ top_exts | map(attribute=0) | list | tojson }};
 const extVals = [{% for ext, sz in top_exts %}{{ (sz / (1024*1024)) | round(2) }},{% endfor %}];
 new Chart(document.getElementById('extChart'), {
-  type: 'doughnut',
+  type: 'bar',
   data: {
     labels: extLabels.length ? extLabels : ['Нет данных'],
     datasets: [{
-      data: extVals.length ? extVals : [1],
-      backgroundColor: ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6'],
-      borderWidth: 0,
+      label: 'МБ',
+      data: extVals.length ? extVals : [0],
+      backgroundColor: primaryLine,
+      borderRadius: 3,
     }]
   },
   options: {
+    indexAxis: 'y',
     responsive: true,
-    cutout: '64%',
-    plugins: { legend: { position: 'right', labels: { color: tickColor } } }
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor } },
+      y: { grid: { display: false }, ticks: { color: tickColor } }
+    }
   }
 });
 </script>
