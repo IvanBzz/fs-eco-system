@@ -943,7 +943,7 @@ def build_document():
     add_p(doc, "Сведения о Git-репозитории и история разработки", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, space_after=8, line_spacing=1.0)
     add_p(
         doc,
-        "Репозиторий проекта: https://github.com/bezuglov-ivan/fs-eco-system (локальный Git-репозиторий: fs_eco_system/). Разработка велась поэтапно с фиксацией каждого модуля отдельным коммитом.",
+        "Репозиторий проекта: https://github.com/IvanBzz/fs-eco-system (локальный Git-репозиторий: fs_eco_system/). Разработка велась поэтапно с фиксацией каждого модуля отдельным коммитом.",
         indent=True, space_after=8,
     )
     add_code_block(doc, "История коммитов (git log):", get_git_log())
