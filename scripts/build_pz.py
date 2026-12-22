@@ -198,9 +198,9 @@ def add_bullet(doc: Document, text: str):
 
 
 def add_gost_table(doc: Document, number: str, title: str, headers: list[str], rows: list[list[str]], col_widths_cm: list[float] = None):
-    p_num = add_p(doc, f"Таблица {number}", align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, space_before=10, space_after=2, line_spacing=1.0, font_size=12)
+    p_num = add_p(doc, f"Таблица {number}", align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, space_before=10, space_after=2, line_spacing=1.0, font_size=14)
     p_num.paragraph_format.keep_with_next = True
-    p_title = add_p(doc, title, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, space_before=0, space_after=4, line_spacing=1.0, font_size=12, bold=True)
+    p_title = add_p(doc, title, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, space_before=0, space_after=4, line_spacing=1.0, font_size=14, bold=True)
     p_title.paragraph_format.keep_with_next = True
 
     table = doc.add_table(rows=1 + len(rows), cols=len(headers))
@@ -277,69 +277,81 @@ def add_code_block(doc: Document, title: str, code_text: str):
 
 
 def build_title_page(doc: Document):
-    lines_top = [
-        ("Федеральное государственное образовательное бюджетное учреждение высшего образования", False, 12),
-        ("«ФИНАНСОВЫЙ УНИВЕРСИТЕТ ПРИ ПРАВИТЕЛЬСТВЕ РОССИЙСКОЙ ФЕДЕРАЦИИ»", True, 12),
-        ("(Финансовый университет)", False, 12),
-        ("", False, 12),
-        ("Департамент анализа данных и машинного обучения", False, 14),
-    ]
-    for txt, is_bold, sz in lines_top:
-        add_p(doc, txt, bold=is_bold, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=sz, space_after=2)
-
-    for _ in range(4):
-        add_p(doc, "", indent=False, line_spacing=1.5)
-
-    add_p(doc, "ПОЯСНИТЕЛЬНАЯ ЗАПИСКА К КУРСОВОЙ РАБОТЕ", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=15, space_after=6)
-    add_p(doc, "по дисциплине «Экология данных»", align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=12)
+    # Точная структура титульного листа по образцу прошлогодней курсовой работы
     add_p(
         doc,
-        "на тему: «Система оценки влияния количества объектов файловой системы на скорость операций с данными»",
-        bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.25, font_size=14, space_after=24,
+        "Федеральное государственное образовательное бюджетное учреждение высшего образования",
+        bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(
+        doc,
+        "«Финансовый университет",
+        bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(
+        doc,
+        "при Правительстве Российской Федерации» (Финансовый университет)",
+        bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(doc, "", indent=False, line_spacing=1.15, font_size=14)
+    add_p(
+        doc,
+        "Кафедра анализа данных и машинного обучения",
+        bold=False, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=2,
     )
 
-    for _ in range(3):
-        add_p(doc, "", indent=False, line_spacing=1.5)
+    for _ in range(2):
+        add_p(doc, "", indent=False, line_spacing=1.5, font_size=14)
 
-    tbl = doc.add_table(rows=1, cols=2)
-    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    c0, c1 = tbl.rows[0].cells
-    c0.width = Cm(8.0)
-    c1.width = Cm(8.5)
-    for cell in (c0, c1):
-        tcPr = cell._tc.get_or_add_tcPr()
-        tcPr.append(
-            parse_xml(
-                f'<w:tcBorders {nsdecls("w")}>'
-                '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>'
-                "</w:tcBorders>"
-            )
-        )
+    add_p(
+        doc,
+        "Пояснительная записка к курсовой работе по дисциплине",
+        bold=False, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(
+        doc,
+        "«Экология данных» на тему:",
+        bold=False, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.15, font_size=14, space_after=6,
+    )
+    add_p(doc, "", indent=False, line_spacing=1.15, font_size=14)
+    add_p(
+        doc,
+        "«Система оценки влияния количества объектов файловой системы на скорость операций с данными»",
+        bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.25, font_size=14, space_after=6,
+    )
 
-    p_right = c1.paragraphs[0]
-    p_right.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p_right.paragraph_format.line_spacing = 1.25
-    p_right.paragraph_format.first_line_indent = Cm(0)
-    meta_lines = [
-        "Выполнил:",
-        "Студент группы ИД23-2",
-        "Безуглов Иван Владимирович",
-        "(подпись) ___________________",
-        "",
-        "Научный руководитель:",
-        "старший преподаватель",
+    for _ in range(5):
+        add_p(doc, "", indent=False, line_spacing=1.5, font_size=14)
+
+    add_p(
+        doc,
+        "Выполнил: Студент группы ИД23-2",
+        bold=False, align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(
+        doc,
+        "Безуглов И.В.",
+        bold=False, align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+
+    for _ in range(2):
+        add_p(doc, "", indent=False, line_spacing=1.5, font_size=14)
+
+    add_p(
+        doc,
+        "Научный руководитель: старший преподаватель",
+        bold=False, align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
+    add_p(
+        doc,
         "Эбрахим А.",
-        "(подпись) ___________________",
-    ]
-    for i, ml in enumerate(meta_lines):
-        r = p_right.add_run(ml + ("\n" if i < len(meta_lines) - 1 else ""))
-        r.font.name = "Times New Roman"
-        r.font.size = Pt(13)
+        bold=False, align=WD_ALIGN_PARAGRAPH.RIGHT, indent=False, line_spacing=1.15, font_size=14, space_after=2,
+    )
 
     for _ in range(4):
-        add_p(doc, "", indent=False, line_spacing=1.5)
+        add_p(doc, "", indent=False, line_spacing=1.5, font_size=14)
 
-    add_p(doc, "Москва — 2026", align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.0, font_size=14)
+    add_p(doc, "Москва – 2026", align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, line_spacing=1.0, font_size=14)
 
 
 def load_experiment_data() -> dict:
@@ -431,7 +443,21 @@ def build_document():
     )
     add_p(
         doc,
-        "Практическая ценность заключается в том, что веб-система FS Lab готова к аудиту локальных и серверных каталогов, проверке эффекта от упаковки мелких файлов и автоматическому архивированию устаревших массивов.",
+        "Практическая ценность заключается в том, что веб-система FS Lab готова к аудиту локальных и серверных каталогов, проверке эффекта от упаковки мелких файлов и автоматическому архивированию устаревших массивов. Структура пояснительной записки подготовлена в соответствии с Положением о курсовом проектировании Финансового университета",
+        fn=fn,
+        footnote="Об утверждении Положения о курсовом проектировании по образовательным программам высшего образования — программам бакалавриата в Финансовом университете: Приказ Финуниверситета от 02.07.2021 № 1583/о. — Москва, 2021. — 23 с.",
+    )
+    add_p(
+        doc,
+        "Оформление отчёта выполнено по стандарту ГОСТ 7.32-2017",
+        fn=fn,
+        footnote="ГОСТ 7.32-2017. Система стандартов по информации, библиотечному и издательскому делу. Отчет о научно-исследовательской работе. Структура и правила оформления. — Москва: Стандартинформ, 2017. — 32 с.",
+    )
+    add_p(
+        doc,
+        "Библиографические описания источников составлены по ГОСТ Р 7.0.100-2018",
+        fn=fn,
+        footnote="ГОСТ Р 7.0.100-2018. Система стандартов по информации, библиотечному и издательскому делу. Библиографическая запись. Библиографическое описание. Общие требования и правила составления. — Москва: Стандартинформ, 2018. — 124 с.",
     )
 
     # --- ГЛАВА 1 ---
@@ -619,7 +645,9 @@ def build_document():
     )
     add_p(
         doc,
-        "Клиентская часть работает в браузере как одностраничное приложение (SPA): обращается к серверу через асинхронные HTTP-запросы fetch('/api/...'), обновляет интерактивную карту каталога (Canvas Treemap), строит графики Chart.js и опрашивает статус фоновых серий бенчмарка без перезагрузки страницы. Схема взаимодействия компонентов приведена на рис. 2.1.",
+        "Клиентская часть работает в браузере как одностраничное приложение (SPA): обращается к серверу через асинхронные HTTP-запросы fetch('/api/...'), обновляет интерактивную карту каталога (Canvas Treemap), строит графики Chart.js и опрашивает статус фоновых серий бенчмарка без перезагрузки страницы. Схема взаимодействия компонентов приведена на рис. 2.1",
+        fn=fn,
+        footnote="Chart.js Open Source HTML5 Charts Documentation. — URL: https://www.chartjs.org/docs/latest/ (дата обращения: 12.12.2026).",
     )
     add_figure(doc, RES_DIR / "fig_architecture.png", "2.1", "Архитектура веб-системы FS Lab")
 
@@ -948,9 +976,14 @@ def build_document():
     )
     add_code_block(doc, "История коммитов (git log):", get_git_log())
 
-    doc.save(str(OUT_DOCX))
-    fn.inject_into_docx(OUT_DOCX)
-    print(f"Пояснительная записка сохранена: {OUT_DOCX}")
+    target = OUT_DOCX
+    try:
+        doc.save(str(target))
+    except PermissionError:
+        target = OUT_DOCX.with_name("Пояснительная_записка_КР_Безуглов_ИВ_ИД23-2_ready.docx")
+        doc.save(str(target))
+    fn.inject_into_docx(target)
+    print(f"Пояснительная записка сохранена: {target}")
 
 
 if __name__ == "__main__":
